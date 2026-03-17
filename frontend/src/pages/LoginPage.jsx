@@ -1,89 +1,74 @@
 import { useState } from "react";
+import { loginStep1 } from "../services/authService";
 import { useNavigate } from "react-router-dom";
-import { login } from "../services/authService";
 
-const LoginPage = () => {
+function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    setMensaje("");
+    setError("");
 
     try {
-      const data = await login(username, password);
+      const data = await loginStep1(username, password);
 
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("username", data.username);
-
-      navigate("/dashboard");
-    } catch (error) {
-      console.error(error);
-      setMensaje("Usuario o contraseña incorrectos");
+      if (data.requiresTwoFactor) {
+        localStorage.setItem("pendingUsername", data.username);
+        navigate("/verify-code");
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || "Error al iniciar sesión");
     }
   };
 
   return (
     <div style={styles.container}>
-      <div style={styles.card}>
-        <h1 style={styles.title}>Panadería Don Vidal</h1>
-        <p style={styles.subtitle}>Iniciar sesión</p>
+      <form onSubmit={handleLogin} style={styles.form}>
+        <h2>Iniciar Sesión</h2>
 
-        <form onSubmit={handleSubmit} style={styles.form}>
-          <input
-            type="text"
-            placeholder="Usuario"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            style={styles.input}
-          />
+        <input
+          type="text"
+          placeholder="Usuario"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          style={styles.input}
+        />
 
-          <input
-            type="password"
-            placeholder="Contraseña"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={styles.input}
-          />
+        <input
+          type="password"
+          placeholder="Contraseña"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          style={styles.input}
+        />
 
-          <button type="submit" style={styles.button}>
-            Ingresar
-          </button>
-        </form>
+        <button type="submit" style={styles.button}>
+          Continuar
+        </button>
 
-        {mensaje && <p style={styles.error}>{mensaje}</p>}
-      </div>
+        {error && <p style={styles.error}>{error}</p>}
+      </form>
     </div>
   );
-};
+}
 
 const styles = {
   container: {
-    minHeight: "100vh",
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
-    background: "#f5f5f5",
-  },
-  card: {
-    width: "350px",
-    padding: "30px",
-    borderRadius: "12px",
-    background: "#fff",
-    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-    textAlign: "center",
-  },
-  title: {
-    marginBottom: "10px",
-    color: "#333",
-  },
-  subtitle: {
-    marginBottom: "20px",
-    color: "#666",
+    height: "100vh",
+    background: "#f4f6f8",
   },
   form: {
+    background: "#fff",
+    padding: "30px",
+    borderRadius: "12px",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+    width: "320px",
     display: "flex",
     flexDirection: "column",
     gap: "15px",
@@ -96,15 +81,14 @@ const styles = {
   },
   button: {
     padding: "12px",
-    borderRadius: "8px",
     border: "none",
-    background: "#8B5E3C",
+    borderRadius: "8px",
+    background: "#2563eb",
     color: "#fff",
-    fontSize: "16px",
+    fontWeight: "bold",
     cursor: "pointer",
   },
   error: {
-    marginTop: "15px",
     color: "red",
     fontSize: "14px",
   },
