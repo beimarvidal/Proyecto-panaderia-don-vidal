@@ -23,7 +23,7 @@ public class AuthService {
         User user = userRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-        if (!user.isActivo()) {
+        if (!Boolean.TRUE.equals(user.getActivo())) {
             throw new RuntimeException("Usuario inactivo");
         }
 

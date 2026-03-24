@@ -1,9 +1,9 @@
 package com.donvidal.auth_user_service.repository;
 
-
 import com.donvidal.auth_user_service.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -15,4 +15,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByUsername(String username);
 
     boolean existsByEmail(String email);
+
+    boolean existsByUsernameAndIdNot(String username, Long id);
+
+    boolean existsByEmailAndIdNot(String email, Long id);
+
+    List<User> findByActivoTrue();
+
+    List<User> findByActivoFalse();
+
+    List<User> findAllByOrderByIdDesc();
 }

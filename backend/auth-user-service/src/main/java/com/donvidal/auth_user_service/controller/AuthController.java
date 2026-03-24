@@ -4,7 +4,7 @@ import com.donvidal.auth_user_service.dto.*;
 import com.donvidal.auth_user_service.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-
+import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
