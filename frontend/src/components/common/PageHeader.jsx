@@ -1,16 +1,11 @@
-function PageHeader({ title, buttonText, onClick }) {
+function PageHeader({ title, subtitle, action }) {
   return (
-    <div className="mb-6 flex items-center justify-between">
-      <h2 className="text-3xl font-bold">{title}</h2>
-
-      {buttonText && (
-        <button
-          onClick={onClick}
-          className="rounded-lg bg-amber-500 px-4 py-2 text-white hover:bg-amber-600"
-        >
-          {buttonText}
-        </button>
-      )}
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h1 className="text-2xl font-bold text-[#1E3A5F]">{title}</h1>
+        <p className="text-sm text-slate-500">{subtitle}</p>
+      </div>
+      {action && <div>{action}</div>}
     </div>
   );
 }

@@ -1,13 +1,14 @@
 import { Navigate } from "react-router-dom";
+import { getToken } from "../services/authStorage";
 
-const ProtectedRoute = ({ children }) => {
-  const token = localStorage.getItem("token");
+function ProtectedRoute({ children }) {
+  const token = getToken();
 
-  if (!token) {
+  if (!token || token.trim() === "") {
     return <Navigate to="/" replace />;
   }
 
   return children;
-};
+}
 
 export default ProtectedRoute;

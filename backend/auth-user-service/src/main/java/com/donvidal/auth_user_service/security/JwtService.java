@@ -3,7 +3,6 @@ package com.donvidal.auth_user_service.security;
 import com.donvidal.auth_user_service.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -30,6 +29,9 @@ public class JwtService {
 
         return Jwts.builder()
                 .subject(user.getUsername())
+                .claim("username", user.getUsername())
+                .claim("nombre", user.getNombre())
+                .claim("apellido", user.getApellido())
                 .claim("roles", roles)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtExpiration))

@@ -29,10 +29,24 @@ public class CreateClienteRequest {
     @Size(max = 200, message = "La dirección no debe exceder 200 caracteres")
     private String direccion;
 
+    @NotBlank(message = "El tipo de documento es obligatorio")
+    @Pattern(regexp = "^(CI|NIT)$", message = "El tipo de documento debe ser CI o NIT")
+    private String tipoDocumento;
+
+    @NotBlank(message = "El número de documento es obligatorio")
+    @Size(max = 30, message = "El número de documento no debe exceder 30 caracteres")
+    private String numeroDocumento;
+
+    @Size(max = 100, message = "La zona no debe exceder 100 caracteres")
+    private String zona;
+
+    @Size(max = 255, message = "La referencia de dirección no debe exceder 255 caracteres")
+    private String referenciaDireccion;
+
     @NotBlank(message = "El tipo de cliente es obligatorio")
-    @Pattern(
-            regexp = "^(individual|negocio|mayorista)$",
-            message = "El tipo debe ser: individual, negocio o mayorista"
-    )
+    @Pattern(regexp = "^(frecuente|minorista|mayorista)$", message = "El tipo debe ser: frecuente, minorista o mayorista")
     private String tipo;
+
+    @Size(max = 255, message = "Las observaciones no deben exceder 255 caracteres")
+    private String observaciones;
 }

@@ -3,6 +3,7 @@ package com.donvidal.auth_user_service.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -32,6 +33,27 @@ public class Proveedor {
 
     @Column(length = 150)
     private String contacto;
+
+    @Column(length = 30, unique = true)
+    private String nit;
+
+    @Column(length = 100)
+    private String categoria;
+
+    @Column(length = 150)
+    private String ciudad;
+
+    @Column(length = 200)
+    private String sitioWeb;
+
+    @Column(length = 500)
+    private String observaciones;
+
+    @Column(name = "plazo_entrega_dias")
+    private Integer plazoEntregaDias;
+
+    @Column(name = "fecha_ultima_compra")
+    private LocalDate fechaUltimaCompra;
 
     @Column(nullable = false)
     private Boolean activo;

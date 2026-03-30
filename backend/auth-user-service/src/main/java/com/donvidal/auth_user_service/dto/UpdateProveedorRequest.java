@@ -1,9 +1,12 @@
 package com.donvidal.auth_user_service.dto;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -24,6 +27,26 @@ public class UpdateProveedorRequest {
 
     @Size(max = 150, message = "El contacto no debe exceder 150 caracteres")
     private String contacto;
+
+    @Size(max = 30, message = "El NIT no debe exceder 30 caracteres")
+    private String nit;
+
+    @Size(max = 100, message = "La categoría no debe exceder 100 caracteres")
+    private String categoria;
+
+    @Size(max = 150, message = "La ciudad no debe exceder 150 caracteres")
+    private String ciudad;
+
+    @Size(max = 200, message = "El sitio web no debe exceder 200 caracteres")
+    private String sitioWeb;
+
+    @Size(max = 500, message = "Las observaciones no deben exceder 500 caracteres")
+    private String observaciones;
+
+    @Min(value = 0, message = "El plazo de entrega no puede ser negativo")
+    private Integer plazoEntregaDias;
+
+    private LocalDate fechaUltimaCompra;
 
     private Boolean activo;
 }

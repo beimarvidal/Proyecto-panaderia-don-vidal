@@ -11,6 +11,10 @@ public interface ProveedorRepository extends JpaRepository<Proveedor, Long> {
 
     boolean existsByCorreoAndIdNot(String correo, Long id);
 
+    boolean existsByNit(String nit);
+
+    boolean existsByNitAndIdNot(String nit, Long id);
+
     List<Proveedor> findByActivoTrue();
 
     List<Proveedor> findByActivoFalse();

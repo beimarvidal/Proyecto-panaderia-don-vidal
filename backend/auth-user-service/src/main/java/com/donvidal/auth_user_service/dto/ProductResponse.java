@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class ProductResponse {
+
     private Long id;
     private String nombre;
     private String descripcion;
@@ -18,6 +19,15 @@ public class ProductResponse {
     private Integer stock;
     private String categoria;
     private Boolean activo;
+
+    // NUEVOS CAMPOS
+    private String codigo;
+    private String unidadMedida;
+    private BigDecimal costoEstimado;
+    private Integer stockMinimo;
+    private String observaciones;
+
+    // BAJA LÓGICA / AUDITORÍA
     private LocalDateTime deletedAt;
     private String motivoBaja;
     private LocalDateTime createdAt;

@@ -6,9 +6,10 @@ import com.donvidal.auth_user_service.dto.DeleteProveedorRequest;
 import com.donvidal.auth_user_service.dto.ProveedorResponse;
 import com.donvidal.auth_user_service.dto.UpdateProveedorRequest;
 import com.donvidal.auth_user_service.service.ProveedorService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import jakarta.validation.Valid;
+
 import java.util.List;
 import java.util.Map;
 
@@ -50,8 +51,10 @@ public class ProveedorController {
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<ProveedorResponse> updateProveedor(@PathVariable Long id,
-            @Valid @RequestBody UpdateProveedorRequest request) {
+    public ApiResponse<ProveedorResponse> updateProveedor(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateProveedorRequest request
+    ) {
         return ApiResponse.<ProveedorResponse>builder()
                 .success(true)
                 .message("Proveedor actualizado correctamente")
@@ -60,8 +63,10 @@ public class ProveedorController {
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<ProveedorResponse> deleteProveedor(@PathVariable Long id,
-            @Valid @RequestBody(required = false) DeleteProveedorRequest request) {
+    public ApiResponse<ProveedorResponse> deleteProveedor(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) DeleteProveedorRequest request
+    ) {
         return ApiResponse.<ProveedorResponse>builder()
                 .success(true)
                 .message("Proveedor dado de baja correctamente")
@@ -75,8 +80,7 @@ public class ProveedorController {
     }
 
     @PatchMapping("/{id}/status")
-    public ProveedorResponse changeStatus(@PathVariable Long id,
-            @RequestBody Map<String, Boolean> body) {
+    public ProveedorResponse changeStatus(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {
         return proveedorService.changeStatus(id, body.get("activo"));
     }
 }

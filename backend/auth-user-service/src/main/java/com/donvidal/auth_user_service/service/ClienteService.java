@@ -9,6 +9,8 @@ import com.donvidal.auth_user_service.repository.ClienteRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -19,7 +21,8 @@ public class ClienteService {
 
     private final ClienteRepository clienteRepository;
 
-    private static final Set<String> TIPOS_VALIDOS = Set.of("individual", "negocio", "mayorista");
+    private static final Set<String> TIPOS_VALIDOS = Set.of("frecuente", "minorista", "mayorista");
+    private static final Set<String> TIPOS_DOCUMENTO_VALIDOS = Set.of("CI", "NIT");
 
     public List<ClienteResponse> getActiveClientes() {
         return clienteRepository.findByActivoTrue()
@@ -53,9 +56,16 @@ public class ClienteService {
 
         String correoNormalizado = normalizeNullable(request.getCorreo());
         String tipoNormalizado = normalizeTipo(request.getTipo());
+        String tipoDocumentoNormalizado = normalizeTipoDocumento(request.getTipoDocumento());
+        String numeroDocumentoNormalizado = normalizeNullable(request.getNumeroDocumento());
 
         if (correoNormalizado != null && clienteRepository.existsByCorreo(correoNormalizado)) {
             throw new RuntimeException("El correo ya existe");
+        }
+
+        if (numeroDocumentoNormalizado != null
+                && clienteRepository.existsByNumeroDocumento(numeroDocumentoNormalizado)) {
+            throw new RuntimeException("El número de documento ya existe");
         }
 
         Cliente cliente = Cliente.builder()
@@ -64,8 +74,17 @@ public class ClienteService {
                 .correo(correoNormalizado)
                 .telefono(normalizeNullable(request.getTelefono()))
                 .direccion(normalizeNullable(request.getDireccion()))
+                .tipoDocumento(tipoDocumentoNormalizado)
+                .numeroDocumento(numeroDocumentoNormalizado)
+                .zona(normalizeNullable(request.getZona()))
+                .referenciaDireccion(normalizeNullable(request.getReferenciaDireccion()))
                 .tipo(tipoNormalizado)
                 .activo(true)
+                .observaciones(normalizeNullable(request.getObservaciones()))
+                .fechaRegistro(LocalDate.now())
+                .ultimaCompra(null)
+                .totalCompras(0)
+                .totalGastado(BigDecimal.ZERO)
                 .deletedAt(null)
                 .motivoBaja(null)
                 .build();
@@ -81,9 +100,16 @@ public class ClienteService {
 
         String correoNormalizado = normalizeNullable(request.getCorreo());
         String tipoNormalizado = normalizeTipo(request.getTipo());
+        String tipoDocumentoNormalizado = normalizeTipoDocumento(request.getTipoDocumento());
+        String numeroDocumentoNormalizado = normalizeNullable(request.getNumeroDocumento());
 
         if (correoNormalizado != null && clienteRepository.existsByCorreoAndIdNot(correoNormalizado, id)) {
             throw new RuntimeException("El correo ya existe");
+        }
+
+        if (numeroDocumentoNormalizado != null &&
+                clienteRepository.existsByNumeroDocumentoAndIdNot(numeroDocumentoNormalizado, id)) {
+            throw new RuntimeException("El número de documento ya existe");
         }
 
         cliente.setNombre(request.getNombre().trim());
@@ -91,7 +117,12 @@ public class ClienteService {
         cliente.setCorreo(correoNormalizado);
         cliente.setTelefono(normalizeNullable(request.getTelefono()));
         cliente.setDireccion(normalizeNullable(request.getDireccion()));
+        cliente.setTipoDocumento(tipoDocumentoNormalizado);
+        cliente.setNumeroDocumento(numeroDocumentoNormalizado);
+        cliente.setZona(normalizeNullable(request.getZona()));
+        cliente.setReferenciaDireccion(normalizeNullable(request.getReferenciaDireccion()));
         cliente.setTipo(tipoNormalizado);
+        cliente.setObservaciones(normalizeNullable(request.getObservaciones()));
 
         if (request.getActivo() != null) {
             cliente.setActivo(request.getActivo());
@@ -125,8 +156,7 @@ public class ClienteService {
         cliente.setMotivoBaja(
                 request != null && request.getMotivoBaja() != null && !request.getMotivoBaja().trim().isEmpty()
                         ? request.getMotivoBaja().trim()
-                        : "Baja lógica manual"
-        );
+                        : "Baja lógica manual");
 
         return mapToResponse(clienteRepository.save(cliente));
     }
@@ -176,7 +206,12 @@ public class ClienteService {
             throw new RuntimeException("El apellido es obligatorio");
         }
 
+        if (request.getNumeroDocumento() == null || request.getNumeroDocumento().trim().isEmpty()) {
+            throw new RuntimeException("El número de documento es obligatorio");
+        }
+
         validateTipo(request.getTipo());
+        validateTipoDocumento(request.getTipoDocumento());
     }
 
     private void validateUpdate(UpdateClienteRequest request) {
@@ -188,7 +223,12 @@ public class ClienteService {
             throw new RuntimeException("El apellido es obligatorio");
         }
 
+        if (request.getNumeroDocumento() == null || request.getNumeroDocumento().trim().isEmpty()) {
+            throw new RuntimeException("El número de documento es obligatorio");
+        }
+
         validateTipo(request.getTipo());
+        validateTipoDocumento(request.getTipoDocumento());
     }
 
     private void validateTipo(String tipo) {
@@ -198,11 +238,25 @@ public class ClienteService {
         }
     }
 
+    private void validateTipoDocumento(String tipoDocumento) {
+        String valor = normalizeTipoDocumento(tipoDocumento);
+        if (!TIPOS_DOCUMENTO_VALIDOS.contains(valor)) {
+            throw new RuntimeException("Tipo de documento inválido. Use: CI o NIT");
+        }
+    }
+
     private String normalizeTipo(String tipo) {
         if (tipo == null || tipo.trim().isEmpty()) {
             return "individual";
         }
         return tipo.trim().toLowerCase();
+    }
+
+    private String normalizeTipoDocumento(String tipoDocumento) {
+        if (tipoDocumento == null || tipoDocumento.trim().isEmpty()) {
+            return "CI";
+        }
+        return tipoDocumento.trim().toUpperCase();
     }
 
     private String normalizeNullable(String value) {
@@ -220,8 +274,17 @@ public class ClienteService {
                 .correo(cliente.getCorreo())
                 .telefono(cliente.getTelefono())
                 .direccion(cliente.getDireccion())
+                .tipoDocumento(cliente.getTipoDocumento())
+                .numeroDocumento(cliente.getNumeroDocumento())
+                .zona(cliente.getZona())
+                .referenciaDireccion(cliente.getReferenciaDireccion())
                 .tipo(cliente.getTipo())
                 .activo(cliente.getActivo())
+                .observaciones(cliente.getObservaciones())
+                .fechaRegistro(cliente.getFechaRegistro())
+                .ultimaCompra(cliente.getUltimaCompra())
+                .totalCompras(cliente.getTotalCompras())
+                .totalGastado(cliente.getTotalGastado())
                 .deletedAt(cliente.getDeletedAt())
                 .motivoBaja(cliente.getMotivoBaja())
                 .creadoEn(cliente.getCreadoEn())

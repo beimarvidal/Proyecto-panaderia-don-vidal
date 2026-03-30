@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { verifyCodeStep2 } from "../../services/authService";
+import { setToken } from "../../services/authStorage";
+import Button from "../../components/common/Button";
 
 function VerifyCodePage() {
-  const navigate = useNavigate();
   const [code, setCode] = useState("");
+  const [trustedDevice, setTrustedDevice] = useState(false);
   const [error, setError] = useState("");
 
+  const navigate = useNavigate();
   const username = localStorage.getItem("pendingUsername");
 
   useEffect(() => {
@@ -20,42 +23,68 @@ function VerifyCodePage() {
     setError("");
 
     try {
-      const data = await verifyCodeStep2({ username, code });
+      const data = await verifyCodeStep2({
+        username,
+        code,
+        trustedDevice,
+      });
 
-      if (data.token) {
-        localStorage.setItem("token", data.token);
+      const token =
+        data?.token ||
+        data?.data?.token ||
+        data?.accessToken ||
+        data?.jwt ||
+        "";
+
+      if (token) {
+        setToken(token);
       }
 
+      localStorage.removeItem("pendingUsername");
       navigate("/dashboard");
-    } catch (error) {
-      setError("Código inválido");
+    } catch (err) {
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        "Código inválido";
+
+      setError(message);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
-        <h1 className="mb-6 text-center text-2xl font-bold">
-          Verificación de código
+    <div className="flex min-h-screen items-center justify-center bg-[#F8F5F0] p-4">
+      <div className="w-full max-w-md rounded-[28px] bg-white p-8 shadow-xl ring-1 ring-slate-200">
+        <h1 className="text-3xl font-bold text-[#1E3A5F]">
+          Verificación 2FA
         </h1>
+        <p className="mt-2 text-sm text-slate-500">
+          Ingresa el código de verificación
+        </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <input
             type="text"
-            placeholder="Ingrese el código"
+            placeholder="Código"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="w-full rounded-lg border px-4 py-3"
+            className="w-full rounded-2xl border border-slate-300 px-4 py-3 outline-none focus:border-[#D4A017]"
           />
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input
+              type="checkbox"
+              checked={trustedDevice}
+              onChange={(e) => setTrustedDevice(e.target.checked)}
+            />
+            Confiar en este dispositivo
+          </label>
 
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-amber-500 py-3 font-semibold text-white hover:bg-amber-600"
-          >
+          {error && <p className="text-sm text-red-600">{error}</p>}
+
+          <Button type="submit" className="w-full">
             Verificar
-          </button>
+          </Button>
         </form>
       </div>
     </div>

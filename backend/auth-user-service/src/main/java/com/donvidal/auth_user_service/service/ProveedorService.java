@@ -49,9 +49,14 @@ public class ProveedorService {
         validateCreate(request);
 
         String correoNormalizado = normalizeNullable(request.getCorreo());
+        String nitNormalizado = normalizeNullable(request.getNit());
 
         if (correoNormalizado != null && proveedorRepository.existsByCorreo(correoNormalizado)) {
             throw new RuntimeException("El correo ya existe");
+        }
+
+        if (nitNormalizado != null && proveedorRepository.existsByNit(nitNormalizado)) {
+            throw new RuntimeException("El NIT ya existe");
         }
 
         Proveedor proveedor = Proveedor.builder()
@@ -60,6 +65,13 @@ public class ProveedorService {
                 .telefono(normalizeNullable(request.getTelefono()))
                 .direccion(normalizeNullable(request.getDireccion()))
                 .contacto(normalizeNullable(request.getContacto()))
+                .nit(nitNormalizado)
+                .categoria(normalizeNullable(request.getCategoria()))
+                .ciudad(normalizeNullable(request.getCiudad()))
+                .sitioWeb(normalizeNullable(request.getSitioWeb()))
+                .observaciones(normalizeNullable(request.getObservaciones()))
+                .plazoEntregaDias(request.getPlazoEntregaDias())
+                .fechaUltimaCompra(request.getFechaUltimaCompra())
                 .activo(true)
                 .deletedAt(null)
                 .motivoBaja(null)
@@ -75,9 +87,14 @@ public class ProveedorService {
         validateUpdate(request);
 
         String correoNormalizado = normalizeNullable(request.getCorreo());
+        String nitNormalizado = normalizeNullable(request.getNit());
 
         if (correoNormalizado != null && proveedorRepository.existsByCorreoAndIdNot(correoNormalizado, id)) {
             throw new RuntimeException("El correo ya existe");
+        }
+
+        if (nitNormalizado != null && proveedorRepository.existsByNitAndIdNot(nitNormalizado, id)) {
+            throw new RuntimeException("El NIT ya existe");
         }
 
         proveedor.setNombre(request.getNombre().trim());
@@ -85,6 +102,13 @@ public class ProveedorService {
         proveedor.setTelefono(normalizeNullable(request.getTelefono()));
         proveedor.setDireccion(normalizeNullable(request.getDireccion()));
         proveedor.setContacto(normalizeNullable(request.getContacto()));
+        proveedor.setNit(nitNormalizado);
+        proveedor.setCategoria(normalizeNullable(request.getCategoria()));
+        proveedor.setCiudad(normalizeNullable(request.getCiudad()));
+        proveedor.setSitioWeb(normalizeNullable(request.getSitioWeb()));
+        proveedor.setObservaciones(normalizeNullable(request.getObservaciones()));
+        proveedor.setPlazoEntregaDias(request.getPlazoEntregaDias());
+        proveedor.setFechaUltimaCompra(request.getFechaUltimaCompra());
 
         if (request.getActivo() != null) {
             proveedor.setActivo(request.getActivo());
@@ -187,6 +211,13 @@ public class ProveedorService {
                 .telefono(proveedor.getTelefono())
                 .direccion(proveedor.getDireccion())
                 .contacto(proveedor.getContacto())
+                .nit(proveedor.getNit())
+                .categoria(proveedor.getCategoria())
+                .ciudad(proveedor.getCiudad())
+                .sitioWeb(proveedor.getSitioWeb())
+                .observaciones(proveedor.getObservaciones())
+                .plazoEntregaDias(proveedor.getPlazoEntregaDias())
+                .fechaUltimaCompra(proveedor.getFechaUltimaCompra())
                 .activo(proveedor.getActivo())
                 .deletedAt(proveedor.getDeletedAt())
                 .motivoBaja(proveedor.getMotivoBaja())

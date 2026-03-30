@@ -31,4 +31,20 @@ public class CreateProductRequest {
     private String categoria;
 
     private Boolean activo;
+
+    // NUEVOS CAMPOS
+    @Size(max = 40, message = "El código no debe exceder 40 caracteres")
+    private String codigo;
+
+    @Size(max = 30, message = "La unidad de medida no debe exceder 30 caracteres")
+    private String unidadMedida;
+
+    @DecimalMin(value = "0.0", inclusive = true, message = "El costo estimado no puede ser negativo")
+    private BigDecimal costoEstimado;
+
+    @DecimalMin(value = "0", inclusive = true, message = "El stock mínimo no puede ser negativo")
+    private Integer stockMinimo;
+
+    @Size(max = 1000, message = "Las observaciones no deben exceder 1000 caracteres")
+    private String observaciones;
 }

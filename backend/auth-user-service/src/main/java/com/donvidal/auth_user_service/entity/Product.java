@@ -22,10 +22,10 @@ public class Product {
     @Column(nullable = false, length = 120)
     private String nombre;
 
-    @Column(length = 255)
+    @Column(columnDefinition = "TEXT")
     private String descripcion;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal precio;
 
     @Column(nullable = false)
@@ -35,12 +35,29 @@ public class Product {
     private String categoria;
 
     @Column(nullable = false)
-    private Boolean activo;
+    private Boolean activo = true;
 
+    // NUEVOS CAMPOS PROFESIONALES
+    @Column(length = 40, unique = true)
+    private String codigo;
+
+    @Column(name = "unidad_medida", length = 30)
+    private String unidadMedida;
+
+    @Column(name = "costo_estimado", precision = 12, scale = 2)
+    private BigDecimal costoEstimado;
+
+    @Column(name = "stock_minimo")
+    private Integer stockMinimo;
+
+    @Column(columnDefinition = "TEXT")
+    private String observaciones;
+
+    // BAJA LÓGICA
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
-    @Column(name = "motivo_baja")
+    @Column(name = "motivo_baja", length = 255)
     private String motivoBaja;
 
     @Column(name = "created_at", nullable = false, updatable = false)

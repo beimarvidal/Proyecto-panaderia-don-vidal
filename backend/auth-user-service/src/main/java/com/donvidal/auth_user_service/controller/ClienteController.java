@@ -6,9 +6,10 @@ import com.donvidal.auth_user_service.dto.CreateClienteRequest;
 import com.donvidal.auth_user_service.dto.DeleteClienteRequest;
 import com.donvidal.auth_user_service.dto.UpdateClienteRequest;
 import com.donvidal.auth_user_service.service.ClienteService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import jakarta.validation.Valid;
+
 import java.util.List;
 import java.util.Map;
 
@@ -50,8 +51,10 @@ public class ClienteController {
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<ClienteResponse> updateCliente(@PathVariable Long id,
-            @Valid @RequestBody UpdateClienteRequest request) {
+    public ApiResponse<ClienteResponse> updateCliente(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateClienteRequest request
+    ) {
         return ApiResponse.<ClienteResponse>builder()
                 .success(true)
                 .message("Cliente actualizado correctamente")
@@ -60,8 +63,10 @@ public class ClienteController {
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<ClienteResponse> deleteCliente(@PathVariable Long id,
-            @Valid @RequestBody(required = false) DeleteClienteRequest request) {
+    public ApiResponse<ClienteResponse> deleteCliente(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) DeleteClienteRequest request
+    ) {
         return ApiResponse.<ClienteResponse>builder()
                 .success(true)
                 .message("Cliente dado de baja correctamente")
@@ -75,8 +80,7 @@ public class ClienteController {
     }
 
     @PatchMapping("/{id}/status")
-    public ClienteResponse changeStatus(@PathVariable Long id,
-            @RequestBody Map<String, Boolean> body) {
+    public ClienteResponse changeStatus(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {
         return clienteService.changeStatus(id, body.get("activo"));
     }
 }

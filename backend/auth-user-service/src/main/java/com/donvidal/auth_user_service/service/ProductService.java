@@ -50,14 +50,20 @@ public class ProductService {
 
     public ProductResponse createProduct(CreateProductRequest request) {
         validateCreate(request);
+        validateCodigoUnico(request.getCodigo(), null);
 
         Product product = Product.builder()
                 .nombre(request.getNombre().trim())
-                .descripcion(request.getDescripcion() != null ? request.getDescripcion().trim() : null)
+                .descripcion(normalize(request.getDescripcion()))
                 .precio(request.getPrecio())
                 .stock(request.getStock())
-                .categoria(request.getCategoria() != null ? request.getCategoria().trim() : null)
-                .activo(true)
+                .categoria(normalize(request.getCategoria()))
+                .activo(request.getActivo() != null ? request.getActivo() : true)
+                .codigo(normalize(request.getCodigo()))
+                .unidadMedida(normalize(request.getUnidadMedida()))
+                .costoEstimado(request.getCostoEstimado())
+                .stockMinimo(request.getStockMinimo())
+                .observaciones(normalize(request.getObservaciones()))
                 .deletedAt(null)
                 .motivoBaja(null)
                 .build();
@@ -71,11 +77,32 @@ public class ProductService {
 
         validateUpdate(request);
 
+        if (request.getCodigo() != null) {
+            validateCodigoUnico(request.getCodigo(), id);
+            product.setCodigo(normalize(request.getCodigo()));
+        }
+
         product.setNombre(request.getNombre().trim());
-        product.setDescripcion(request.getDescripcion() != null ? request.getDescripcion().trim() : null);
+        product.setDescripcion(normalize(request.getDescripcion()));
         product.setPrecio(request.getPrecio());
         product.setStock(request.getStock());
-        product.setCategoria(request.getCategoria() != null ? request.getCategoria().trim() : null);
+        product.setCategoria(normalize(request.getCategoria()));
+
+        if (request.getUnidadMedida() != null) {
+            product.setUnidadMedida(normalize(request.getUnidadMedida()));
+        }
+
+        if (request.getCostoEstimado() != null) {
+            product.setCostoEstimado(request.getCostoEstimado());
+        }
+
+        if (request.getStockMinimo() != null) {
+            product.setStockMinimo(request.getStockMinimo());
+        }
+
+        if (request.getObservaciones() != null) {
+            product.setObservaciones(normalize(request.getObservaciones()));
+        }
 
         if (request.getActivo() != null) {
             product.setActivo(request.getActivo());
@@ -166,6 +193,14 @@ public class ProductService {
         if (request.getStock() == null || request.getStock() < 0) {
             throw new RuntimeException("El stock no puede ser negativo");
         }
+
+        if (request.getCostoEstimado() != null && request.getCostoEstimado().doubleValue() < 0) {
+            throw new RuntimeException("El costo estimado no puede ser negativo");
+        }
+
+        if (request.getStockMinimo() != null && request.getStockMinimo() < 0) {
+            throw new RuntimeException("El stock mínimo no puede ser negativo");
+        }
     }
 
     private void validateUpdate(UpdateProductRequest request) {
@@ -180,6 +215,34 @@ public class ProductService {
         if (request.getStock() == null || request.getStock() < 0) {
             throw new RuntimeException("El stock no puede ser negativo");
         }
+
+        if (request.getCostoEstimado() != null && request.getCostoEstimado().doubleValue() < 0) {
+            throw new RuntimeException("El costo estimado no puede ser negativo");
+        }
+
+        if (request.getStockMinimo() != null && request.getStockMinimo() < 0) {
+            throw new RuntimeException("El stock mínimo no puede ser negativo");
+        }
+    }
+
+    private void validateCodigoUnico(String codigo, Long currentId) {
+        String codigoNormalizado = normalize(codigo);
+
+        if (codigoNormalizado == null) {
+            return;
+        }
+
+        Product existing = productRepository.findByCodigo(codigoNormalizado).orElse(null);
+
+        if (existing != null && (currentId == null || !existing.getId().equals(currentId))) {
+            throw new RuntimeException("Ya existe un producto con el código: " + codigoNormalizado);
+        }
+    }
+
+    private String normalize(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private ProductResponse mapToResponse(Product product) {
@@ -191,6 +254,11 @@ public class ProductService {
                 .stock(product.getStock())
                 .categoria(product.getCategoria())
                 .activo(product.getActivo())
+                .codigo(product.getCodigo())
+                .unidadMedida(product.getUnidadMedida())
+                .costoEstimado(product.getCostoEstimado())
+                .stockMinimo(product.getStockMinimo())
+                .observaciones(product.getObservaciones())
                 .deletedAt(product.getDeletedAt())
                 .motivoBaja(product.getMotivoBaja())
                 .createdAt(product.getCreatedAt())
