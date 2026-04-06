@@ -34,4 +34,7 @@ public class CreateMateriaPrimaRequest {
     @NotNull(message = "El stock mínimo es obligatorio")
     @DecimalMin(value = "0.0", inclusive = true, message = "El stock mínimo no puede ser negativo")
     private BigDecimal stockMinimo;
+
+    @NotNull(message = "El proveedor es obligatorio")
+    private Long proveedorId;
 }

@@ -26,4 +26,7 @@ public class VentaResponse {
     private LocalDateTime creadoEn;
     private LocalDateTime actualizadoEn;
     private List<DetalleVentaResponse> detalles;
+    private Long userId;
+    private String tipoVenta;
+    private BigDecimal descuento;
 }

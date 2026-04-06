@@ -12,6 +12,8 @@ import {
   Bell,
   FileBarChart2,
   TrendingUp,
+  Boxes,
+  RefreshCcw,
 } from "lucide-react";
 
 export const menuItems = [
@@ -20,6 +22,8 @@ export const menuItems = [
   { label: "Clientes", path: "/clients", icon: UserRound },
   { label: "Proveedores", path: "/suppliers", icon: Truck },
   { label: "Materia Prima", path: "/raw-materials", icon: Wheat },
+  { label: "Inventario", path: "/inventory", icon: Boxes },
+  { label: "Movimientos", path: "/inventory-movements", icon: RefreshCcw },
   { label: "Productos", path: "/products", icon: Package },
   { label: "Compras", path: "/purchases", icon: ShoppingCart },
   { label: "Recetas", path: "/recipes", icon: BookOpen },

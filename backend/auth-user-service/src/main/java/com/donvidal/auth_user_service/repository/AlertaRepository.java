@@ -20,4 +20,10 @@ public interface AlertaRepository extends JpaRepository<Alerta, Long> {
             Long referenciaId,
             String referenciaTabla
     );
+
+    List<Alerta> findByTipoAlertaAndReferenciaIdAndReferenciaTablaAndAtendidaFalseAndActivoTrue(
+            String tipoAlerta,
+            Long referenciaId,
+            String referenciaTabla
+    );
 }

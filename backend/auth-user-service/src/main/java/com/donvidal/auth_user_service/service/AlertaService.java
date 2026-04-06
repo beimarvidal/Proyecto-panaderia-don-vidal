@@ -9,7 +9,9 @@ import com.donvidal.auth_user_service.repository.AlertaRepository;
 import com.donvidal.auth_user_service.repository.InventarioMateriaPrimaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -121,6 +123,7 @@ public class AlertaService {
         return mapToResponse(alertaRepository.save(alerta));
     }
 
+    @Transactional
     public int generarAlertasStockMinimo() {
         int generadas = 0;
 
@@ -131,22 +134,39 @@ public class AlertaService {
                 continue;
             }
 
-            if (inventario.getCantidadDisponible().compareTo(inventario.getMateriaPrima().getStockMinimo()) <= 0) {
+            if (!Boolean.TRUE.equals(inventario.getMateriaPrima().getActivo())) {
+                continue;
+            }
+
+            BigDecimal stockActual = inventario.getCantidadDisponible() != null
+                    ? inventario.getCantidadDisponible()
+                    : BigDecimal.ZERO;
+
+            BigDecimal stockMinimo = inventario.getMateriaPrima().getStockMinimo() != null
+                    ? inventario.getMateriaPrima().getStockMinimo()
+                    : BigDecimal.ZERO;
+
+            Long referenciaId = inventario.getMateriaPrima().getId();
+
+            if (stockActual.compareTo(stockMinimo) <= 0) {
                 boolean yaExiste = alertaRepository
                         .existsByTipoAlertaAndReferenciaIdAndReferenciaTablaAndAtendidaFalseAndActivoTrue(
                                 "stock_minimo",
-                                inventario.getMateriaPrima().getId(),
+                                referenciaId,
                                 "materias_primas"
                         );
 
                 if (!yaExiste) {
+                    String prioridad = calcularPrioridadStock(stockActual, stockMinimo);
+
                     Alerta alerta = Alerta.builder()
                             .tipoAlerta("stock_minimo")
                             .mensaje("La materia prima '" + inventario.getMateriaPrima().getNombre()
                                     + "' alcanzó o bajó del stock mínimo. Stock actual: "
-                                    + inventario.getCantidadDisponible())
-                            .prioridad("alta")
-                            .referenciaId(inventario.getMateriaPrima().getId())
+                                    + stockActual + " " + inventario.getMateriaPrima().getUnidadMedida()
+                                    + ", stock mínimo: " + stockMinimo)
+                            .prioridad(prioridad)
+                            .referenciaId(referenciaId)
                             .referenciaTabla("materias_primas")
                             .atendida(false)
                             .activo(true)
@@ -155,10 +175,41 @@ public class AlertaService {
                     alertaRepository.save(alerta);
                     generadas++;
                 }
+            } else {
+                resolverAlertasStockMinimo(referenciaId);
             }
         }
 
         return generadas;
+    }
+
+    @Transactional
+    public void resolverAlertasStockMinimo(Long materiaPrimaId) {
+        List<Alerta> alertas = alertaRepository
+                .findByTipoAlertaAndReferenciaIdAndReferenciaTablaAndAtendidaFalseAndActivoTrue(
+                        "stock_minimo",
+                        materiaPrimaId,
+                        "materias_primas"
+                );
+
+        for (Alerta alerta : alertas) {
+            alerta.setAtendida(true);
+            alertaRepository.save(alerta);
+        }
+    }
+
+    private String calcularPrioridadStock(BigDecimal stockActual, BigDecimal stockMinimo) {
+        if (stockActual.compareTo(BigDecimal.ZERO) == 0) {
+            return "critica";
+        }
+
+        BigDecimal mitadMinimo = stockMinimo.multiply(new BigDecimal("0.5"));
+
+        if (stockActual.compareTo(mitadMinimo) <= 0) {
+            return "alta";
+        }
+
+        return "media";
     }
 
     private void validateCreate(CreateAlertaRequest request) {

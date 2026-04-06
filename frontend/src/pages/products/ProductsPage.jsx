@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
+  Layers3,
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
@@ -38,6 +39,7 @@ const emptyForm = {
   precio: "",
   stock: "",
   categoria: "",
+  subcategoria: "",
   activo: true,
   codigo: "",
   unidadMedida: "",
@@ -55,10 +57,13 @@ function InputField({
   placeholder = "",
   required = false,
   min,
+  step,
 }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
       <input
         type={type}
         name={name}
@@ -67,7 +72,8 @@ function InputField({
         placeholder={placeholder}
         required={required}
         min={min}
-        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-100"
+        step={step}
+        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-amber-400 dark:focus:ring-amber-500/10"
       />
     </div>
   );
@@ -83,14 +89,16 @@ function TextareaField({
 }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
       <textarea
         name={name}
         value={value}
         onChange={onChange}
         placeholder={placeholder}
         rows={rows}
-        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-100"
+        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-amber-400 dark:focus:ring-amber-500/10"
       />
     </div>
   );
@@ -99,12 +107,14 @@ function TextareaField({
 function SelectField({ label, name, value, onChange, options }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
       <select
         name={name}
         value={String(value)}
         onChange={onChange}
-        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-100"
+        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-amber-400 dark:focus:ring-amber-500/10"
       >
         {options.map((option) => (
           <option key={String(option.value)} value={String(option.value)}>
@@ -146,6 +156,24 @@ function CategoryBadge({ value }) {
       {value || "Sin categoría"}
     </span>
   );
+}
+
+function SubcategoryBadge({ value }) {
+  if (!value) {
+    return <span className="text-sm text-slate-400">-</span>;
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700">
+      <Layers3 size={12} />
+      {value}
+    </span>
+  );
+}
+
+function formatMoney(value) {
+  const number = Number(value ?? 0);
+  return `Bs ${number.toFixed(2)}`;
 }
 
 function ProductsPage() {
@@ -206,6 +234,7 @@ function ProductsPage() {
         (item.nombre || "").toLowerCase().includes(term) ||
         (item.codigo || "").toLowerCase().includes(term) ||
         (item.categoria || "").toLowerCase().includes(term) ||
+        (item.subcategoria || "").toLowerCase().includes(term) ||
         (item.unidadMedida || "").toLowerCase().includes(term) ||
         (item.descripcion || "").toLowerCase().includes(term) ||
         (item.observaciones || "").toLowerCase().includes(term) ||
@@ -222,6 +251,7 @@ function ProductsPage() {
       (p) =>
         p.stockMinimo !== null &&
         p.stockMinimo !== undefined &&
+        p.stockMinimo !== "" &&
         Number(p.stock) <= Number(p.stockMinimo)
     ).length;
 
@@ -243,6 +273,7 @@ function ProductsPage() {
       precio: product.precio ?? "",
       stock: product.stock ?? "",
       categoria: product.categoria ?? "",
+      subcategoria: product.subcategoria ?? "",
       activo: product.activo ?? true,
       codigo: product.codigo ?? "",
       unidadMedida: product.unidadMedida ?? "",
@@ -303,6 +334,7 @@ function ProductsPage() {
     precio: Number(form.precio),
     stock: Number(form.stock),
     categoria: form.categoria.trim() || null,
+    subcategoria: form.subcategoria.trim() || null,
     activo: Boolean(form.activo),
     codigo: form.codigo.trim() || null,
     unidadMedida: form.unidadMedida.trim() || null,
@@ -401,7 +433,9 @@ function ProductsPage() {
       label: "Producto",
       render: (row) => (
         <div>
-          <p className="font-semibold text-slate-800">{row.nombre}</p>
+          <p className="font-semibold text-slate-800 dark:text-slate-100">
+            {row.nombre}
+          </p>
           <p className="text-xs text-slate-500">
             Código: {row.codigo || "Sin código"}
           </p>
@@ -414,9 +448,22 @@ function ProductsPage() {
       render: (row) => <CategoryBadge value={row.categoria} />,
     },
     {
+      key: "subcategoria",
+      label: "Subcategoría",
+      render: (row) => <SubcategoryBadge value={row.subcategoria} />,
+    },
+    {
       key: "precio",
       label: "Precio",
-      render: (row) => `Bs ${row.precio}`,
+      render: (row) => formatMoney(row.precio),
+    },
+    {
+      key: "costoEstimado",
+      label: "Costo",
+      render: (row) =>
+        row.costoEstimado !== null && row.costoEstimado !== undefined
+          ? formatMoney(row.costoEstimado)
+          : "-",
     },
     {
       key: "stock",
@@ -425,6 +472,7 @@ function ProductsPage() {
         const bajo =
           row.stockMinimo !== null &&
           row.stockMinimo !== undefined &&
+          row.stockMinimo !== "" &&
           Number(row.stock) <= Number(row.stockMinimo);
 
         return (
@@ -558,7 +606,7 @@ function ProductsPage() {
           <SearchInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre, código, categoría o estado..."
+            placeholder="Buscar por nombre, código, categoría, subcategoría o estado..."
           />
         }
       >
@@ -604,6 +652,7 @@ function ProductsPage() {
                 label="Precio"
                 name="precio"
                 type="number"
+                step="0.01"
                 value={form.precio}
                 onChange={handleChange}
                 placeholder="Ej. 1.50"
@@ -634,6 +683,14 @@ function ProductsPage() {
             />
 
             <InputField
+              label="Subcategoría"
+              name="subcategoria"
+              value={form.subcategoria}
+              onChange={handleChange}
+              placeholder="Ej. Integral, Dulce, Especial"
+            />
+
+            <InputField
               label="Unidad de medida"
               name="unidadMedida"
               value={form.unidadMedida}
@@ -646,6 +703,7 @@ function ProductsPage() {
                 label="Costo estimado"
                 name="costoEstimado"
                 type="number"
+                step="0.01"
                 value={form.costoEstimado}
                 onChange={handleChange}
                 placeholder="Ej. 0.90"

@@ -9,6 +9,7 @@ import com.donvidal.auth_user_service.service.MateriaPrimaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
+
 import java.util.List;
 import java.util.Map;
 
@@ -40,28 +41,32 @@ public class MateriaPrimaController {
         return materiaPrimaService.getMateriaPrimaById(id);
     }
 
-@PostMapping
-public ApiResponse<MateriaPrimaResponse> createMateriaPrima(@Valid @RequestBody CreateMateriaPrimaRequest request) {
-    return ApiResponse.<MateriaPrimaResponse>builder()
-            .success(true)
-            .message("Materia prima creada correctamente")
-            .data(materiaPrimaService.createMateriaPrima(request))
-            .build();
-}
+    @PostMapping
+    public ApiResponse<MateriaPrimaResponse> createMateriaPrima(@Valid @RequestBody CreateMateriaPrimaRequest request) {
+        return ApiResponse.<MateriaPrimaResponse>builder()
+                .success(true)
+                .message("Materia prima creada correctamente")
+                .data(materiaPrimaService.createMateriaPrima(request))
+                .build();
+    }
 
-@PutMapping("/{id}")
-public ApiResponse<MateriaPrimaResponse> updateMateriaPrima(@PathVariable Long id,
-                                                            @Valid @RequestBody UpdateMateriaPrimaRequest request) {
-    return ApiResponse.<MateriaPrimaResponse>builder()
-            .success(true)
-            .message("Materia prima actualizada correctamente")
-            .data(materiaPrimaService.updateMateriaPrima(id, request))
-            .build();
-}
+    @PutMapping("/{id}")
+    public ApiResponse<MateriaPrimaResponse> updateMateriaPrima(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateMateriaPrimaRequest request
+    ) {
+        return ApiResponse.<MateriaPrimaResponse>builder()
+                .success(true)
+                .message("Materia prima actualizada correctamente")
+                .data(materiaPrimaService.updateMateriaPrima(id, request))
+                .build();
+    }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<MateriaPrimaResponse> deleteMateriaPrima(@PathVariable Long id,
-                                                                @Valid @RequestBody(required = false) DeleteMateriaPrimaRequest request) {
+    public ApiResponse<MateriaPrimaResponse> deleteMateriaPrima(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) DeleteMateriaPrimaRequest request
+    ) {
         return ApiResponse.<MateriaPrimaResponse>builder()
                 .success(true)
                 .message("Materia prima dada de baja correctamente")
@@ -75,8 +80,7 @@ public ApiResponse<MateriaPrimaResponse> updateMateriaPrima(@PathVariable Long i
     }
 
     @PatchMapping("/{id}/status")
-    public MateriaPrimaResponse changeStatus(@PathVariable Long id,
-                                             @RequestBody Map<String, Boolean> body) {
+    public MateriaPrimaResponse changeStatus(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {
         return materiaPrimaService.changeStatus(id, body.get("activo"));
     }
 }

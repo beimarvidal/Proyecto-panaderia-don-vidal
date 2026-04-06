@@ -18,7 +18,6 @@ public class ProductService {
 
     private final ProductRepository productRepository;
 
-    // SOLO ACTIVOS
     public List<ProductResponse> getActiveProducts() {
         return productRepository.findByActivoTrue()
                 .stream()
@@ -26,7 +25,6 @@ public class ProductService {
                 .toList();
     }
 
-    // SOLO INACTIVOS
     public List<ProductResponse> getInactiveProducts() {
         return productRepository.findByActivoFalse()
                 .stream()
@@ -34,7 +32,6 @@ public class ProductService {
                 .toList();
     }
 
-    // TODOS
     public List<ProductResponse> getAllProducts() {
         return productRepository.findAllByOrderByIdDesc()
                 .stream()
@@ -58,6 +55,7 @@ public class ProductService {
                 .precio(request.getPrecio())
                 .stock(request.getStock())
                 .categoria(normalize(request.getCategoria()))
+                .subcategoria(normalize(request.getSubcategoria()))
                 .activo(request.getActivo() != null ? request.getActivo() : true)
                 .codigo(normalize(request.getCodigo()))
                 .unidadMedida(normalize(request.getUnidadMedida()))
@@ -87,6 +85,7 @@ public class ProductService {
         product.setPrecio(request.getPrecio());
         product.setStock(request.getStock());
         product.setCategoria(normalize(request.getCategoria()));
+        product.setSubcategoria(normalize(request.getSubcategoria()));
 
         if (request.getUnidadMedida() != null) {
             product.setUnidadMedida(normalize(request.getUnidadMedida()));
@@ -123,7 +122,6 @@ public class ProductService {
         return mapToResponse(productRepository.save(product));
     }
 
-    // BAJA LOGICA
     public ProductResponse deleteProduct(Long id, DeleteProductRequest request) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
@@ -143,7 +141,6 @@ public class ProductService {
         return mapToResponse(productRepository.save(product));
     }
 
-    // REACTIVAR
     public ProductResponse restoreProduct(Long id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
@@ -155,7 +152,6 @@ public class ProductService {
         return mapToResponse(productRepository.save(product));
     }
 
-    // CAMBIO DE ESTADO
     public ProductResponse changeStatus(Long id, Boolean activo) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
@@ -253,6 +249,7 @@ public class ProductService {
                 .precio(product.getPrecio())
                 .stock(product.getStock())
                 .categoria(product.getCategoria())
+                .subcategoria(product.getSubcategoria())
                 .activo(product.getActivo())
                 .codigo(product.getCodigo())
                 .unidadMedida(product.getUnidadMedida())

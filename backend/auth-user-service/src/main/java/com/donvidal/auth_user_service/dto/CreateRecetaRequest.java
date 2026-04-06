@@ -28,6 +28,9 @@ public class CreateRecetaRequest {
     @DecimalMin(value = "0.01", inclusive = true, message = "El rendimiento estimado debe ser mayor a 0")
     private BigDecimal rendimientoEstimado;
 
+    private Integer tiempoPreparacionMin;
+    private Integer tiempoHorneadoMin;
+
     @Valid
     @NotNull(message = "Los detalles de la receta son obligatorios")
     private List<DetalleRecetaRequest> detalles;

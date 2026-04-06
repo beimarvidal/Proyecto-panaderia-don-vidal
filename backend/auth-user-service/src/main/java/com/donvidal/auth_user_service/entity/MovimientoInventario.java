@@ -38,6 +38,12 @@ public class MovimientoInventario {
     @Column(columnDefinition = "TEXT")
     private String observaciones;
 
+    @Column(name = "stock_anterior", nullable = false, precision = 12, scale = 2)
+    private BigDecimal stockAnterior;
+
+    @Column(name = "stock_nuevo", nullable = false, precision = 12, scale = 2)
+    private BigDecimal stockNuevo;
+
     @Column(name = "creado_en", nullable = false, updatable = false)
     private LocalDateTime creadoEn;
 

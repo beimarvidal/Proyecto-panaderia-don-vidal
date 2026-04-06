@@ -42,4 +42,8 @@ public class UpdateProductRequest {
 
     @Size(max = 1000, message = "Las observaciones no deben exceder 1000 caracteres")
     private String observaciones;
+    
+    @Size(max = 80)
+    private String subcategoria;
+
 }

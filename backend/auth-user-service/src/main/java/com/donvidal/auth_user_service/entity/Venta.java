@@ -24,6 +24,10 @@ public class Venta {
     @JoinColumn(name = "cliente_id")
     private Cliente cliente;
 
+    @ManyToOne
+    @JoinColumn(name = "user_id")
+    private User user;
+
     @Column(name = "fecha_venta", nullable = false)
     private LocalDateTime fechaVenta;
 
@@ -34,7 +38,13 @@ public class Venta {
     private String metodoPago;
 
     @Column(nullable = false, length = 20)
-    private String estado; // pendiente, pagado, entregado, cancelado
+    private String estado; // pendiente, pagado, entregado, anulado
+
+    @Column(name = "tipo_venta", nullable = false, length = 20)
+    private String tipoVenta;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal descuento;
 
     @Column(columnDefinition = "TEXT")
     private String observaciones;
@@ -75,8 +85,16 @@ public class Venta {
             this.total = BigDecimal.ZERO;
         }
 
+        if (this.descuento == null) {
+            this.descuento = BigDecimal.ZERO;
+        }
+
         if (this.estado == null || this.estado.trim().isEmpty()) {
             this.estado = "pendiente";
+        }
+
+        if (this.tipoVenta == null || this.tipoVenta.trim().isEmpty()) {
+            this.tipoVenta = "mostrador";
         }
     }
 

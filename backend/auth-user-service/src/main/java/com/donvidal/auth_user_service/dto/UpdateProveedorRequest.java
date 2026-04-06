@@ -1,6 +1,7 @@
 package com.donvidal.auth_user_service.dto;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -47,6 +48,13 @@ public class UpdateProveedorRequest {
     private Integer plazoEntregaDias;
 
     private LocalDate fechaUltimaCompra;
+
+    @Min(value = 1, message = "La calificación mínima es 1")
+    @Max(value = 5, message = "La calificación máxima es 5")
+    private Integer calificacion;
+
+    @Size(max = 50, message = "La condición de pago no debe exceder 50 caracteres")
+    private String condicionPago;
 
     private Boolean activo;
 }

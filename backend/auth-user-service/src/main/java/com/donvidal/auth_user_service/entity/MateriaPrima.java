@@ -37,6 +37,10 @@ public class MateriaPrima {
     @Column(name = "stock_minimo", nullable = false, precision = 10, scale = 2)
     private BigDecimal stockMinimo;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "proveedor_id", nullable = false)
+    private Proveedor proveedor;
+
     @Column(nullable = false)
     private Boolean activo;
 

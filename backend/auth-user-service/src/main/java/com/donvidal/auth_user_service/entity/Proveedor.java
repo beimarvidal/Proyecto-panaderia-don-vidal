@@ -58,6 +58,12 @@ public class Proveedor {
     @Column(nullable = false)
     private Boolean activo;
 
+    @Column(name = "calificacion")
+    private Short calificacion;
+
+    @Column(name = "condicion_pago", length = 50)
+    private String condicionPago;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
@@ -78,6 +84,10 @@ public class Proveedor {
 
         if (this.activo == null) {
             this.activo = true;
+        }
+
+        if (this.calificacion == null) {
+            this.calificacion = 3;
         }
     }
 

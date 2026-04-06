@@ -7,12 +7,15 @@ import {
   UserCheck,
   UserX,
   BadgeCheck,
-  FileBadge,
   Phone,
   Mail,
   MapPin,
   NotebookPen,
   RotateCcw,
+  CalendarDays,
+  IdCard,
+  UserRound,
+  ShoppingBag,
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
@@ -26,6 +29,8 @@ import SearchInput from "../../components/common/SearchInput";
 import TableContainer from "../../components/common/TableContainer";
 import FormError from "../../components/common/FormError";
 import Badge from "../../components/common/Badge";
+import RowActions from "../../components/common/RowActions";
+import { useToast } from "../../context/ToastContext";
 
 import {
   getClientes,
@@ -61,7 +66,9 @@ function InputField({
 }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
       <input
         type={type}
         name={name}
@@ -69,7 +76,7 @@ function InputField({
         onChange={onChange}
         placeholder={placeholder}
         required={required}
-        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40"
+        className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       />
     </div>
   );
@@ -78,15 +85,17 @@ function InputField({
 function SelectField({ label, name, value, onChange, options }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
       <select
         name={name}
         value={String(value)}
         onChange={onChange}
-        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40"
+        className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       >
         {options.map((option) => (
-          <option key={option.value} value={String(option.value)}>
+          <option key={String(option.value)} value={String(option.value)}>
             {option.label}
           </option>
         ))}
@@ -105,14 +114,16 @@ function TextareaField({
 }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
       <textarea
         name={name}
         value={value}
         onChange={onChange}
         placeholder={placeholder}
         rows={rows}
-        className="w-full resize-none rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40"
+        className="w-full resize-none rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       />
     </div>
   );
@@ -133,29 +144,47 @@ function TipoBadge({ tipo }) {
     mayorista: { label: "Mayorista", variant: "violet" },
   };
 
-  const current = map[tipo] || { label: tipo, variant: "neutral" };
+  const current = map[tipo] || { label: tipo || "Sin tipo", variant: "neutral" };
 
   return <Badge variant={current.variant}>{current.label}</Badge>;
 }
 
 function DocumentoBadge({ tipoDocumento, numeroDocumento }) {
   return (
-    <div className="flex flex-col">
-      <span className="text-xs font-semibold text-slate-500">
-        {tipoDocumento}
-      </span>
-      <span className="font-medium text-slate-800">
-        {numeroDocumento || "Sin documento"}
-      </span>
+    <div className="flex items-start gap-2">
+      <div className="mt-0.5 rounded-xl bg-slate-100 p-2 dark:bg-slate-800">
+        <IdCard size={14} className="text-slate-500 dark:text-slate-300" />
+      </div>
+      <div className="flex flex-col">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          {tipoDocumento || "Documento"}
+        </span>
+        <span className="font-medium text-slate-800 dark:text-slate-100">
+          {numeroDocumento || "Sin documento"}
+        </span>
+      </div>
     </div>
   );
 }
 
+function formatDate(dateString) {
+  if (!dateString) return "Sin fecha";
+
+  try {
+    return new Date(dateString).toLocaleDateString("es-BO");
+  } catch {
+    return dateString;
+  }
+}
+
 function ClientsPage() {
+  const { showToast } = useToast();
+
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [serverError, setServerError] = useState("");
+  const [viewMode, setViewMode] = useState("active");
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingClient, setEditingClient] = useState(null);
@@ -172,11 +201,18 @@ function ClientsPage() {
     try {
       setLoading(true);
       setServerError("");
+
       const data = await getClientes();
-      setClients(data);
+      setClients(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error(error);
       setServerError("No se pudieron cargar los clientes.");
+
+      showToast({
+        type: "danger",
+        title: "Error al cargar clientes",
+        message: "No se pudo obtener la información desde el backend.",
+      });
     } finally {
       setLoading(false);
     }
@@ -198,14 +234,32 @@ function ClientsPage() {
   const validateForm = () => {
     const newErrors = {};
 
-    if (!form.nombre.trim()) newErrors.nombre = "El nombre es obligatorio";
-    if (!form.apellido.trim()) newErrors.apellido = "El apellido es obligatorio";
+    if (!form.nombre.trim()) {
+      newErrors.nombre = "El nombre es obligatorio";
+    }
+
+    if (!form.apellido.trim()) {
+      newErrors.apellido = "El apellido es obligatorio";
+    }
+
     if (!form.numeroDocumento.trim()) {
       newErrors.numeroDocumento = "El número de documento es obligatorio";
     }
 
     if (form.correo.trim() && !/\S+@\S+\.\S+/.test(form.correo)) {
       newErrors.correo = "Correo no válido";
+    }
+
+    if (form.telefono.trim() && !/^[0-9+\-\s]{7,15}$/.test(form.telefono)) {
+      newErrors.telefono = "Teléfono no válido";
+    }
+
+    if (
+      form.tipoDocumento === "CI" &&
+      form.numeroDocumento.trim() &&
+      form.numeroDocumento.trim().length < 5
+    ) {
+      newErrors.numeroDocumento = "El CI parece demasiado corto";
     }
 
     setErrors(newErrors);
@@ -273,18 +327,39 @@ function ClientsPage() {
 
       if (editingClient) {
         await updateCliente(editingClient.id, payload);
+
+        showToast({
+          type: "success",
+          title: "Cliente actualizado",
+          message: "Los cambios se guardaron correctamente.",
+        });
       } else {
         await createCliente(payload);
+
+        showToast({
+          type: "success",
+          title: "Cliente registrado",
+          message: "El cliente fue creado correctamente.",
+        });
       }
 
       closeFormModal();
       await loadClientes();
     } catch (error) {
       console.error(error);
-      setServerError(
+
+      const backendMessage =
         error?.response?.data?.message ||
-          "Ocurrió un error al guardar el cliente."
-      );
+        error?.response?.data?.error ||
+        "Ocurrió un error al guardar el cliente.";
+
+      setServerError(backendMessage);
+
+      showToast({
+        type: "danger",
+        title: editingClient ? "Error al actualizar" : "Error al registrar",
+        message: backendMessage,
+      });
     }
   };
 
@@ -297,12 +372,27 @@ function ClientsPage() {
       setClientToDelete(null);
       setDeleteReason("");
       await loadClientes();
+
+      showToast({
+        type: "warning",
+        title: "Cliente dado de baja",
+        message: "El cliente fue desactivado correctamente.",
+      });
     } catch (error) {
       console.error(error);
-      setServerError(
+
+      const backendMessage =
         error?.response?.data?.message ||
-          "No se pudo dar de baja al cliente."
-      );
+        error?.response?.data?.error ||
+        "No se pudo dar de baja al cliente.";
+
+      setServerError(backendMessage);
+
+      showToast({
+        type: "danger",
+        title: "Error al dar de baja",
+        message: backendMessage,
+      });
     }
   };
 
@@ -314,20 +404,43 @@ function ClientsPage() {
       await restoreCliente(clientToRestore.id);
       setClientToRestore(null);
       await loadClientes();
+
+      showToast({
+        type: "success",
+        title: "Cliente restaurado",
+        message: "El cliente fue reactivado correctamente.",
+      });
     } catch (error) {
       console.error(error);
-      setServerError(
+
+      const backendMessage =
         error?.response?.data?.message ||
-          "No se pudo restaurar el cliente."
-      );
+        error?.response?.data?.error ||
+        "No se pudo restaurar el cliente.";
+
+      setServerError(backendMessage);
+
+      showToast({
+        type: "danger",
+        title: "Error al restaurar",
+        message: backendMessage,
+      });
     }
   };
 
   const filteredClients = useMemo(() => {
-    const term = search.toLowerCase().trim();
-    if (!term) return clients;
+    let base = [...clients];
 
-    return clients.filter((client) => {
+    if (viewMode === "active") {
+      base = base.filter((client) => client.activo);
+    } else if (viewMode === "inactive") {
+      base = base.filter((client) => !client.activo);
+    }
+
+    const term = search.toLowerCase().trim();
+    if (!term) return base;
+
+    return base.filter((client) => {
       const fullName = `${client.nombre || ""} ${client.apellido || ""}`
         .toLowerCase()
         .trim();
@@ -339,10 +452,13 @@ function ClientsPage() {
         (client.numeroDocumento || "").toLowerCase().includes(term) ||
         (client.tipoDocumento || "").toLowerCase().includes(term) ||
         (client.zona || "").toLowerCase().includes(term) ||
-        (client.tipo || "").toLowerCase().includes(term)
+        (client.direccion || "").toLowerCase().includes(term) ||
+        (client.referenciaDireccion || "").toLowerCase().includes(term) ||
+        (client.tipo || "").toLowerCase().includes(term) ||
+        (client.observaciones || "").toLowerCase().includes(term)
       );
     });
-  }, [clients, search]);
+  }, [clients, search, viewMode]);
 
   const stats = useMemo(() => {
     const total = clients.length;
@@ -363,13 +479,18 @@ function ClientsPage() {
       key: "cliente",
       label: "Cliente",
       render: (row) => (
-        <div>
-          <p className="font-semibold text-slate-800">
-            {row.nombre} {row.apellido}
-          </p>
-          <p className="text-xs text-slate-500">
-            Registrado: {row.fechaRegistro || "Sin fecha"}
-          </p>
+        <div className="flex items-start gap-3">
+          <div className="rounded-2xl bg-amber-100 p-2 text-amber-700">
+            <UserRound size={16} />
+          </div>
+          <div>
+            <p className="font-semibold text-slate-800 dark:text-slate-100">
+              {row.nombre} {row.apellido}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Registrado: {formatDate(row.fechaRegistro)}
+            </p>
+          </div>
         </div>
       ),
     },
@@ -388,11 +509,11 @@ function ClientsPage() {
       label: "Contacto",
       render: (row) => (
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-slate-700">
+          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
             <Phone size={14} className="text-slate-400" />
             <span>{row.telefono || "Sin teléfono"}</span>
           </div>
-          <div className="flex items-center gap-2 text-slate-500">
+          <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
             <Mail size={14} className="text-slate-400" />
             <span>{row.correo || "Sin correo"}</span>
           </div>
@@ -404,11 +525,11 @@ function ClientsPage() {
       label: "Ubicación",
       render: (row) => (
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-slate-700">
+          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
             <MapPin size={14} className="text-slate-400" />
             <span>{row.zona || "Sin zona"}</span>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="max-w-[240px] truncate text-xs text-slate-500 dark:text-slate-400">
             {row.direccion || "Sin dirección"}
           </p>
         </div>
@@ -429,22 +550,11 @@ function ClientsPage() {
       label: "Acciones",
       render: (row) => (
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => openEditModal(row)}
-            className="rounded-xl bg-amber-100 p-2 text-amber-700 transition hover:bg-amber-200"
-            title="Editar"
-          >
-            <Pencil size={16} />
-          </button>
-
           {row.activo ? (
-            <button
-              onClick={() => setClientToDelete(row)}
-              className="rounded-xl bg-red-100 p-2 text-red-700 transition hover:bg-red-200"
-              title="Dar de baja"
-            >
-              <Trash2 size={16} />
-            </button>
+            <RowActions
+              onEdit={() => openEditModal(row)}
+              onDelete={() => setClientToDelete(row)}
+            />
           ) : (
             <button
               onClick={() => setClientToRestore(row)}
@@ -507,14 +617,37 @@ function ClientsPage() {
         />
       </div>
 
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button
+          variant={viewMode === "active" ? "primary" : "outline"}
+          onClick={() => setViewMode("active")}
+        >
+          Activos
+        </Button>
+
+        <Button
+          variant={viewMode === "inactive" ? "primary" : "outline"}
+          onClick={() => setViewMode("inactive")}
+        >
+          Inactivos
+        </Button>
+
+        <Button
+          variant={viewMode === "all" ? "primary" : "outline"}
+          onClick={() => setViewMode("all")}
+        >
+          Todos
+        </Button>
+      </div>
+
       <TableContainer
         title="Lista de clientes"
-        subtitle="Administra los clientes del sistema"
+        subtitle="Administra clientes, estado, contacto y clasificación"
         actions={
           <SearchInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre, documento, teléfono, correo..."
+            placeholder="Buscar por nombre, documento, teléfono, correo, zona..."
           />
         }
       >
@@ -592,6 +725,7 @@ function ClientsPage() {
                 onChange={handleChange}
                 placeholder="Ej. 71234567"
               />
+              <FormError error={errors.telefono} />
             </div>
 
             <div>
@@ -675,9 +809,9 @@ function ClientsPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#F8F5F0] p-4 text-sm text-slate-600">
-            <div className="flex items-center gap-2 font-semibold text-[#1E3A5F]">
-              <NotebookPen size={18} />
+          <div className="rounded-2xl bg-[#F8F5F0] p-4 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+            <div className="flex items-center gap-2 font-semibold text-[#1E3A5F] dark:text-[#E8C76A]">
+              <ShoppingBag size={18} />
               Información del cliente
             </div>
             <p className="mt-2 leading-6">
@@ -707,7 +841,7 @@ function ClientsPage() {
         size="md"
       >
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             {clientToDelete
               ? `¿Seguro que deseas dar de baja a ${clientToDelete.nombre} ${clientToDelete.apellido}?`
               : ""}

@@ -29,7 +29,7 @@ public class MovimientoInventarioService {
     public List<MovimientoInventarioResponse> getAllMovimientos() {
         return movimientoRepository.findAllByOrderByIdDesc()
                 .stream()
-                .map(m -> mapToResponse(m, null, null))
+                .map(this::mapToResponse)
                 .toList();
     }
 
@@ -39,7 +39,7 @@ public class MovimientoInventarioService {
 
         return movimientoRepository.findByMateriaPrimaOrderByIdDesc(materiaPrima)
                 .stream()
-                .map(m -> mapToResponse(m, null, null))
+                .map(this::mapToResponse)
                 .toList();
     }
 
@@ -52,7 +52,7 @@ public class MovimientoInventarioService {
 
         return movimientoRepository.findByTipoMovimientoOrderByIdDesc(tipo)
                 .stream()
-                .map(m -> mapToResponse(m, null, null))
+                .map(this::mapToResponse)
                 .toList();
     }
 
@@ -62,6 +62,10 @@ public class MovimientoInventarioService {
 
         MateriaPrima materiaPrima = materiaPrimaRepository.findById(request.getMateriaPrimaId())
                 .orElseThrow(() -> new RuntimeException("Materia prima no encontrada"));
+
+        if (!Boolean.TRUE.equals(materiaPrima.getActivo())) {
+            throw new RuntimeException("No se pueden registrar movimientos para una materia prima inactiva");
+        }
 
         InventarioMateriaPrima inventario = inventarioRepository.findByMateriaPrima(materiaPrima)
                 .orElseThrow(() -> new RuntimeException("No existe inventario para esta materia prima"));
@@ -102,6 +106,8 @@ public class MovimientoInventarioService {
                 .motivo(normalizeNullable(request.getMotivo()))
                 .referenciaId(request.getReferenciaId())
                 .observaciones(normalizeNullable(request.getObservaciones()))
+                .stockAnterior(stockAnterior)
+                .stockNuevo(stockNuevo)
                 .build();
 
         inventario.setCantidadDisponible(stockNuevo);
@@ -109,7 +115,7 @@ public class MovimientoInventarioService {
         movimiento = movimientoRepository.save(movimiento);
         inventarioRepository.save(inventario);
 
-        return mapToResponse(movimiento, stockAnterior, stockNuevo);
+        return mapToResponse(movimiento);
     }
 
     private void validateRequest(CreateMovimientoInventarioRequest request) {
@@ -148,11 +154,7 @@ public class MovimientoInventarioService {
         return value.trim();
     }
 
-    private MovimientoInventarioResponse mapToResponse(
-            MovimientoInventario movimiento,
-            BigDecimal stockAnterior,
-            BigDecimal stockNuevo
-    ) {
+    private MovimientoInventarioResponse mapToResponse(MovimientoInventario movimiento) {
         return MovimientoInventarioResponse.builder()
                 .id(movimiento.getId())
                 .materiaPrimaId(movimiento.getMateriaPrima().getId())
@@ -164,8 +166,8 @@ public class MovimientoInventarioService {
                 .motivo(movimiento.getMotivo())
                 .referenciaId(movimiento.getReferenciaId())
                 .observaciones(movimiento.getObservaciones())
-                .stockAnterior(stockAnterior)
-                .stockNuevo(stockNuevo)
+                .stockAnterior(movimiento.getStockAnterior())
+                .stockNuevo(movimiento.getStockNuevo())
                 .creadoEn(movimiento.getCreadoEn())
                 .build();
     }

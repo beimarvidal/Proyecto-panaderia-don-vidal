@@ -28,4 +28,7 @@ public class DetalleReceta {
 
     @Column(name = "cantidad_requerida", nullable = false, precision = 12, scale = 2)
     private BigDecimal cantidadRequerida;
+
+    @Column(name = "unidad_medida", length = 30)
+    private String unidadMedida;
 }

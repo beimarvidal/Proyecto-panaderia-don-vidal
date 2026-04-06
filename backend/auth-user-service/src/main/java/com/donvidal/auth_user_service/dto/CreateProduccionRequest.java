@@ -27,4 +27,7 @@ public class CreateProduccionRequest {
 
     @Size(max = 1000, message = "Las observaciones no deben exceder 1000 caracteres")
     private String observaciones;
+
+    @Size(max = 50, message = "El número de lote no debe exceder 50 caracteres")
+    private String numeroLote;
 }

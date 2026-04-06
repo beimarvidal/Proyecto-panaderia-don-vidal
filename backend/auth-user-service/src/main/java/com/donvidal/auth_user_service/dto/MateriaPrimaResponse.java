@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class MateriaPrimaResponse {
+
     private Long id;
     private String codigo;
     private String nombre;
@@ -18,6 +19,10 @@ public class MateriaPrimaResponse {
     private String unidadMedida;
     private BigDecimal precioUnitario;
     private BigDecimal stockMinimo;
+
+    private Long proveedorId;
+    private String proveedorNombre;
+
     private Boolean activo;
     private LocalDateTime deletedAt;
     private String motivoBaja;

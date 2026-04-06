@@ -25,6 +25,8 @@ public class ProveedorResponse {
     private String observaciones;
     private Integer plazoEntregaDias;
     private LocalDate fechaUltimaCompra;
+    private Short calificacion;
+    private String condicionPago;
     private Boolean activo;
     private LocalDateTime deletedAt;
     private String motivoBaja;

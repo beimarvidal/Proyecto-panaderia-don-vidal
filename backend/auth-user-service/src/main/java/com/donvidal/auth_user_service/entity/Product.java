@@ -34,10 +34,12 @@ public class Product {
     @Column(length = 80)
     private String categoria;
 
+    @Column(length = 80)
+    private String subcategoria;
+
     @Column(nullable = false)
     private Boolean activo = true;
 
-    // NUEVOS CAMPOS PROFESIONALES
     @Column(length = 40, unique = true)
     private String codigo;
 
@@ -53,7 +55,6 @@ public class Product {
     @Column(columnDefinition = "TEXT")
     private String observaciones;
 
-    // BAJA LÓGICA
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
@@ -74,6 +75,14 @@ public class Product {
 
         if (this.activo == null) {
             this.activo = true;
+        }
+
+        if (this.stock == null) {
+            this.stock = 0;
+        }
+
+        if (this.precio == null) {
+            this.precio = BigDecimal.ZERO;
         }
     }
 

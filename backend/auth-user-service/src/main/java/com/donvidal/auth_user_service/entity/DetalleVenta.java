@@ -34,4 +34,14 @@ public class DetalleVenta {
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal subtotal;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal descuento;
+
+    @PrePersist
+    public void prePersist() {
+        if (this.descuento == null) {
+            this.descuento = BigDecimal.ZERO;
+        }
+    }
 }

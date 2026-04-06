@@ -72,6 +72,10 @@ public class ProveedorService {
                 .observaciones(normalizeNullable(request.getObservaciones()))
                 .plazoEntregaDias(request.getPlazoEntregaDias())
                 .fechaUltimaCompra(request.getFechaUltimaCompra())
+                .calificacion(request.getCalificacion() != null
+                        ? request.getCalificacion().shortValue()
+                        : 3)
+                .condicionPago(normalizeNullable(request.getCondicionPago()))
                 .activo(true)
                 .deletedAt(null)
                 .motivoBaja(null)
@@ -109,6 +113,14 @@ public class ProveedorService {
         proveedor.setObservaciones(normalizeNullable(request.getObservaciones()));
         proveedor.setPlazoEntregaDias(request.getPlazoEntregaDias());
         proveedor.setFechaUltimaCompra(request.getFechaUltimaCompra());
+
+        if (request.getCalificacion() != null) {
+            proveedor.setCalificacion(request.getCalificacion().shortValue());
+        }
+
+        if (request.getCondicionPago() != null) {
+            proveedor.setCondicionPago(normalizeNullable(request.getCondicionPago()));
+        }
 
         if (request.getActivo() != null) {
             proveedor.setActivo(request.getActivo());
@@ -188,11 +200,19 @@ public class ProveedorService {
         if (request.getNombre() == null || request.getNombre().trim().isEmpty()) {
             throw new RuntimeException("El nombre del proveedor es obligatorio");
         }
+
+        if (request.getCalificacion() != null && (request.getCalificacion() < 1 || request.getCalificacion() > 5)) {
+            throw new RuntimeException("La calificación debe estar entre 1 y 5");
+        }
     }
 
     private void validateUpdate(UpdateProveedorRequest request) {
         if (request.getNombre() == null || request.getNombre().trim().isEmpty()) {
             throw new RuntimeException("El nombre del proveedor es obligatorio");
+        }
+
+        if (request.getCalificacion() != null && (request.getCalificacion() < 1 || request.getCalificacion() > 5)) {
+            throw new RuntimeException("La calificación debe estar entre 1 y 5");
         }
     }
 
@@ -218,6 +238,8 @@ public class ProveedorService {
                 .observaciones(proveedor.getObservaciones())
                 .plazoEntregaDias(proveedor.getPlazoEntregaDias())
                 .fechaUltimaCompra(proveedor.getFechaUltimaCompra())
+                .calificacion(proveedor.getCalificacion())
+                .condicionPago(proveedor.getCondicionPago())
                 .activo(proveedor.getActivo())
                 .deletedAt(proveedor.getDeletedAt())
                 .motivoBaja(proveedor.getMotivoBaja())

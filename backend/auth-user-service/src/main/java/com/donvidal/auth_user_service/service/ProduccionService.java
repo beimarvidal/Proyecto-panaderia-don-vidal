@@ -1,13 +1,28 @@
 package com.donvidal.auth_user_service.service;
 
-import com.donvidal.auth_user_service.dto.*;
-import com.donvidal.auth_user_service.entity.*;
-import com.donvidal.auth_user_service.repository.*;
+import com.donvidal.auth_user_service.dto.CreateProduccionRequest;
+import com.donvidal.auth_user_service.dto.DeleteProduccionRequest;
+import com.donvidal.auth_user_service.dto.DetalleProduccionResponse;
+import com.donvidal.auth_user_service.dto.ProduccionResponse;
+import com.donvidal.auth_user_service.entity.DetalleProduccion;
+import com.donvidal.auth_user_service.entity.DetalleReceta;
+import com.donvidal.auth_user_service.entity.InventarioMateriaPrima;
+import com.donvidal.auth_user_service.entity.MovimientoInventario;
+import com.donvidal.auth_user_service.entity.Produccion;
+import com.donvidal.auth_user_service.entity.Product;
+import com.donvidal.auth_user_service.entity.Receta;
+import com.donvidal.auth_user_service.repository.DetalleProduccionRepository;
+import com.donvidal.auth_user_service.repository.InventarioMateriaPrimaRepository;
+import com.donvidal.auth_user_service.repository.MovimientoInventarioRepository;
+import com.donvidal.auth_user_service.repository.ProductRepository;
+import com.donvidal.auth_user_service.repository.ProduccionRepository;
+import com.donvidal.auth_user_service.repository.RecetaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +37,7 @@ public class ProduccionService {
     private final RecetaRepository recetaRepository;
     private final InventarioMateriaPrimaRepository inventarioRepository;
     private final MovimientoInventarioRepository movimientoInventarioRepository;
+    private final AlertaService alertaService;
 
     public List<ProduccionResponse> getActiveProducciones() {
         return produccionRepository.findByActivoTrue()
@@ -57,19 +73,28 @@ public class ProduccionService {
         Product producto = productRepository.findById(request.getProductoId())
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
 
+        if (!Boolean.TRUE.equals(producto.getActivo())) {
+            throw new RuntimeException("El producto está inactivo");
+        }
+
         Receta receta = recetaRepository.findById(request.getRecetaId())
                 .orElseThrow(() -> new RuntimeException("Receta no encontrada"));
-
-        if (!receta.getProducto().getId().equals(producto.getId())) {
-            throw new RuntimeException("La receta no pertenece al producto seleccionado");
-        }
 
         if (!Boolean.TRUE.equals(receta.getActivo())) {
             throw new RuntimeException("La receta está inactiva");
         }
 
+        if (!receta.getProducto().getId().equals(producto.getId())) {
+            throw new RuntimeException("La receta no pertenece al producto seleccionado");
+        }
+
+        if (receta.getRendimientoEstimado() == null
+                || receta.getRendimientoEstimado().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("La receta no tiene un rendimiento estimado válido");
+        }
+
         BigDecimal factor = request.getCantidadProducida()
-                .divide(receta.getRendimientoEstimado(), 6, java.math.RoundingMode.HALF_UP);
+                .divide(receta.getRendimientoEstimado(), 6, RoundingMode.HALF_UP);
 
         Produccion produccion = Produccion.builder()
                 .producto(producto)
@@ -77,6 +102,7 @@ public class ProduccionService {
                 .fechaProduccion(request.getFechaProduccion())
                 .cantidadProducida(request.getCantidadProducida())
                 .estado("completado")
+                .numeroLote(normalizeNullable(request.getNumeroLote()))
                 .observaciones(normalizeNullable(request.getObservaciones()))
                 .activo(true)
                 .deletedAt(null)
@@ -86,23 +112,25 @@ public class ProduccionService {
 
         produccion = produccionRepository.save(produccion);
 
-        List<DetalleProduccion> detallesGuardados = new ArrayList<>();
-
         for (DetalleReceta detalleReceta : receta.getDetalles()) {
             InventarioMateriaPrima inventario = inventarioRepository.findByMateriaPrima(detalleReceta.getMateriaPrima())
                     .orElseThrow(() -> new RuntimeException(
-                            "No existe inventario para la materia prima: " + detalleReceta.getMateriaPrima().getNombre()
+                            "No existe inventario para la materia prima: "
+                                    + detalleReceta.getMateriaPrima().getNombre()
                     ));
 
             BigDecimal cantidadUsada = detalleReceta.getCantidadRequerida()
                     .multiply(factor)
-                    .setScale(2, java.math.RoundingMode.HALF_UP);
+                    .setScale(2, RoundingMode.HALF_UP);
 
-            BigDecimal stockActual = inventario.getCantidadDisponible();
-            BigDecimal stockNuevo = stockActual.subtract(cantidadUsada);
+            BigDecimal stockAnterior = inventario.getCantidadDisponible();
+            BigDecimal stockNuevo = stockAnterior.subtract(cantidadUsada);
 
             if (stockNuevo.compareTo(BigDecimal.ZERO) < 0) {
-                throw new RuntimeException("Stock insuficiente para la materia prima: " + detalleReceta.getMateriaPrima().getNombre());
+                throw new RuntimeException(
+                        "Stock insuficiente para la materia prima: "
+                                + detalleReceta.getMateriaPrima().getNombre()
+                );
             }
 
             inventario.setCantidadDisponible(stockNuevo);
@@ -115,12 +143,14 @@ public class ProduccionService {
                     .build();
 
             detalle = detalleProduccionRepository.save(detalle);
-            detallesGuardados.add(detalle);
+            produccion.getDetalles().add(detalle);
 
             MovimientoInventario movimiento = MovimientoInventario.builder()
                     .materiaPrima(detalleReceta.getMateriaPrima())
                     .tipoMovimiento("salida")
                     .cantidad(cantidadUsada)
+                    .stockAnterior(stockAnterior)
+                    .stockNuevo(stockNuevo)
                     .motivo("Consumo en producción")
                     .referenciaId(produccion.getId())
                     .observaciones("Salida automática por producción #" + produccion.getId())
@@ -129,12 +159,12 @@ public class ProduccionService {
             movimientoInventarioRepository.save(movimiento);
         }
 
-        produccion.setDetalles(detallesGuardados);
-        produccion = produccionRepository.save(produccion);
+        alertaService.generarAlertasStockMinimo();
 
         return mapToResponse(produccion);
     }
 
+    @Transactional
     public ProduccionResponse deleteProduccion(Long id, DeleteProduccionRequest request) {
         Produccion produccion = produccionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Producción no encontrada"));
@@ -143,7 +173,39 @@ public class ProduccionService {
             throw new RuntimeException("La producción ya se encuentra dada de baja");
         }
 
+        if (produccion.getDetalles() != null && !produccion.getDetalles().isEmpty()) {
+            for (DetalleProduccion detalle : produccion.getDetalles()) {
+                InventarioMateriaPrima inventario = inventarioRepository
+                        .findByMateriaPrima(detalle.getMateriaPrima())
+                        .orElseThrow(() -> new RuntimeException(
+                                "Inventario no encontrado para: " + detalle.getMateriaPrima().getNombre()
+                        ));
+
+                BigDecimal stockAnterior = inventario.getCantidadDisponible();
+                BigDecimal stockNuevo = stockAnterior.add(detalle.getCantidadUsada());
+
+                inventario.setCantidadDisponible(stockNuevo);
+                inventarioRepository.save(inventario);
+
+                MovimientoInventario movimiento = MovimientoInventario.builder()
+                        .materiaPrima(detalle.getMateriaPrima())
+                        .tipoMovimiento("entrada")
+                        .cantidad(detalle.getCantidadUsada())
+                        .stockAnterior(stockAnterior)
+                        .stockNuevo(stockNuevo)
+                        .motivo("Reversión por baja de producción")
+                        .referenciaId(produccion.getId())
+                        .observaciones("Entrada automática por eliminación de producción #" + produccion.getId())
+                        .build();
+
+                movimientoInventarioRepository.save(movimiento);
+
+                alertaService.resolverAlertasStockMinimo(detalle.getMateriaPrima().getId());
+            }
+        }
+
         produccion.setActivo(false);
+        produccion.setEstado("cancelado");
         produccion.setDeletedAt(LocalDateTime.now());
         produccion.setMotivoBaja(
                 request != null && request.getMotivoBaja() != null && !request.getMotivoBaja().trim().isEmpty()
@@ -151,18 +213,81 @@ public class ProduccionService {
                         : "Baja lógica manual"
         );
 
-        return mapToResponse(produccionRepository.save(produccion));
+        Produccion saved = produccionRepository.save(produccion);
+
+        alertaService.generarAlertasStockMinimo();
+
+        return mapToResponse(saved);
     }
 
+    @Transactional
     public ProduccionResponse restoreProduccion(Long id) {
         Produccion produccion = produccionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Producción no encontrada"));
 
+        if (Boolean.TRUE.equals(produccion.getActivo())) {
+            throw new RuntimeException("La producción ya se encuentra activa");
+        }
+
+        if (produccion.getDetalles() == null || produccion.getDetalles().isEmpty()) {
+            throw new RuntimeException("La producción no tiene detalles para restaurar inventario");
+        }
+
+        for (DetalleProduccion detalle : produccion.getDetalles()) {
+            InventarioMateriaPrima inventario = inventarioRepository
+                    .findByMateriaPrima(detalle.getMateriaPrima())
+                    .orElseThrow(() -> new RuntimeException(
+                            "Inventario no encontrado para: " + detalle.getMateriaPrima().getNombre()
+                    ));
+
+            BigDecimal stockActual = inventario.getCantidadDisponible();
+            BigDecimal stockResultante = stockActual.subtract(detalle.getCantidadUsada());
+
+            if (stockResultante.compareTo(BigDecimal.ZERO) < 0) {
+                throw new RuntimeException(
+                        "No se puede restaurar la producción. Stock insuficiente para la materia prima: "
+                                + detalle.getMateriaPrima().getNombre()
+                );
+            }
+        }
+
+        for (DetalleProduccion detalle : produccion.getDetalles()) {
+            InventarioMateriaPrima inventario = inventarioRepository
+                    .findByMateriaPrima(detalle.getMateriaPrima())
+                    .orElseThrow(() -> new RuntimeException(
+                            "Inventario no encontrado para: " + detalle.getMateriaPrima().getNombre()
+                    ));
+
+            BigDecimal stockAnterior = inventario.getCantidadDisponible();
+            BigDecimal stockNuevo = stockAnterior.subtract(detalle.getCantidadUsada());
+
+            inventario.setCantidadDisponible(stockNuevo);
+            inventarioRepository.save(inventario);
+
+            MovimientoInventario movimiento = MovimientoInventario.builder()
+                    .materiaPrima(detalle.getMateriaPrima())
+                    .tipoMovimiento("salida")
+                    .cantidad(detalle.getCantidadUsada())
+                    .stockAnterior(stockAnterior)
+                    .stockNuevo(stockNuevo)
+                    .motivo("Reaplicación por restauración de producción")
+                    .referenciaId(produccion.getId())
+                    .observaciones("Salida automática por restauración de producción #" + produccion.getId())
+                    .build();
+
+            movimientoInventarioRepository.save(movimiento);
+        }
+
         produccion.setActivo(true);
+        produccion.setEstado("completado");
         produccion.setDeletedAt(null);
         produccion.setMotivoBaja(null);
 
-        return mapToResponse(produccionRepository.save(produccion));
+        Produccion saved = produccionRepository.save(produccion);
+
+        alertaService.generarAlertasStockMinimo();
+
+        return mapToResponse(saved);
     }
 
     private void validateCreate(CreateProduccionRequest request) {
@@ -174,7 +299,8 @@ public class ProduccionService {
             throw new RuntimeException("La receta es obligatoria");
         }
 
-        if (request.getCantidadProducida() == null || request.getCantidadProducida().compareTo(BigDecimal.ZERO) <= 0) {
+        if (request.getCantidadProducida() == null
+                || request.getCantidadProducida().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("La cantidad producida debe ser mayor a 0");
         }
     }
@@ -190,15 +316,15 @@ public class ProduccionService {
         List<DetalleProduccionResponse> detalles = produccion.getDetalles() == null
                 ? List.of()
                 : produccion.getDetalles().stream()
-                    .map(d -> DetalleProduccionResponse.builder()
-                            .id(d.getId())
-                            .materiaPrimaId(d.getMateriaPrima().getId())
-                            .codigoMateriaPrima(d.getMateriaPrima().getCodigo())
-                            .nombreMateriaPrima(d.getMateriaPrima().getNombre())
-                            .unidadMedida(d.getMateriaPrima().getUnidadMedida())
-                            .cantidadUsada(d.getCantidadUsada())
-                            .build())
-                    .toList();
+                .map(d -> DetalleProduccionResponse.builder()
+                        .id(d.getId())
+                        .materiaPrimaId(d.getMateriaPrima().getId())
+                        .codigoMateriaPrima(d.getMateriaPrima().getCodigo())
+                        .nombreMateriaPrima(d.getMateriaPrima().getNombre())
+                        .unidadMedida(d.getMateriaPrima().getUnidadMedida())
+                        .cantidadUsada(d.getCantidadUsada())
+                        .build())
+                .toList();
 
         return ProduccionResponse.builder()
                 .id(produccion.getId())
@@ -209,6 +335,7 @@ public class ProduccionService {
                 .fechaProduccion(produccion.getFechaProduccion())
                 .cantidadProducida(produccion.getCantidadProducida())
                 .estado(produccion.getEstado())
+                .numeroLote(produccion.getNumeroLote())
                 .observaciones(produccion.getObservaciones())
                 .activo(produccion.getActivo())
                 .deletedAt(produccion.getDeletedAt())

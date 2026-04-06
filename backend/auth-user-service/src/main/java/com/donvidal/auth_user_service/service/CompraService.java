@@ -85,7 +85,8 @@ public class CompraService {
 
         for (DetalleCompraRequest detalleReq : request.getDetalles()) {
             MateriaPrima materiaPrima = materiaPrimaRepository.findById(detalleReq.getMateriaPrimaId())
-                    .orElseThrow(() -> new RuntimeException("Materia prima no encontrada: " + detalleReq.getMateriaPrimaId()));
+                    .orElseThrow(() -> new RuntimeException(
+                            "Materia prima no encontrada: " + detalleReq.getMateriaPrimaId()));
 
             BigDecimal subtotal = detalleReq.getCantidad().multiply(detalleReq.getPrecioUnitario());
 
@@ -107,17 +108,20 @@ public class CompraService {
                             InventarioMateriaPrima.builder()
                                     .materiaPrima(materiaPrima)
                                     .cantidadDisponible(BigDecimal.ZERO)
-                                    .build()
-                    ));
+                                    .build()));
 
-            BigDecimal nuevoStock = inventario.getCantidadDisponible().add(detalleReq.getCantidad());
-            inventario.setCantidadDisponible(nuevoStock);
+            BigDecimal stockAnterior = inventario.getCantidadDisponible();
+            BigDecimal stockNuevo = stockAnterior.add(detalleReq.getCantidad());
+
+            inventario.setCantidadDisponible(stockNuevo);
             inventarioRepository.save(inventario);
 
             MovimientoInventario movimiento = MovimientoInventario.builder()
                     .materiaPrima(materiaPrima)
                     .tipoMovimiento("entrada")
                     .cantidad(detalleReq.getCantidad())
+                    .stockAnterior(stockAnterior)
+                    .stockNuevo(stockNuevo)
                     .motivo("Compra registrada")
                     .referenciaId(compra.getId())
                     .observaciones("Entrada automática por compra #" + compra.getId())
@@ -147,8 +151,7 @@ public class CompraService {
         compra.setMotivoBaja(
                 request != null && request.getMotivoBaja() != null && !request.getMotivoBaja().trim().isEmpty()
                         ? request.getMotivoBaja().trim()
-                        : "Baja lógica manual"
-        );
+                        : "Baja lógica manual");
 
         return mapToResponse(compraRepository.save(compra));
     }
@@ -218,16 +221,16 @@ public class CompraService {
         List<DetalleCompraResponse> detalles = compra.getDetalles() == null
                 ? List.of()
                 : compra.getDetalles().stream()
-                    .map(d -> DetalleCompraResponse.builder()
-                            .id(d.getId())
-                            .materiaPrimaId(d.getMateriaPrima().getId())
-                            .codigoMateriaPrima(d.getMateriaPrima().getCodigo())
-                            .nombreMateriaPrima(d.getMateriaPrima().getNombre())
-                            .cantidad(d.getCantidad())
-                            .precioUnitario(d.getPrecioUnitario())
-                            .subtotal(d.getSubtotal())
-                            .build())
-                    .toList();
+                        .map(d -> DetalleCompraResponse.builder()
+                                .id(d.getId())
+                                .materiaPrimaId(d.getMateriaPrima().getId())
+                                .codigoMateriaPrima(d.getMateriaPrima().getCodigo())
+                                .nombreMateriaPrima(d.getMateriaPrima().getNombre())
+                                .cantidad(d.getCantidad())
+                                .precioUnitario(d.getPrecioUnitario())
+                                .subtotal(d.getSubtotal())
+                                .build())
+                        .toList();
 
         return CompraResponse.builder()
                 .id(compra.getId())

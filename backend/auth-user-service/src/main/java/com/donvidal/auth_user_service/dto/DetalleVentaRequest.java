@@ -21,4 +21,7 @@ public class DetalleVentaRequest {
     @NotNull(message = "El precio unitario es obligatorio")
     @DecimalMin(value = "0.0", inclusive = true, message = "El precio unitario no puede ser negativo")
     private BigDecimal precioUnitario;
+
+    @DecimalMin(value = "0.0", message = "El descuento no puede ser negativo")
+    private BigDecimal descuento;
 }

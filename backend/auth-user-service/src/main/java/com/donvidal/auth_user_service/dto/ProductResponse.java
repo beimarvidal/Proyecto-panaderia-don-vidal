@@ -32,4 +32,6 @@ public class ProductResponse {
     private String motivoBaja;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    private String subcategoria;
 }

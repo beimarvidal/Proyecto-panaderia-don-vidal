@@ -18,6 +18,8 @@ public class RecetaResponse {
     private String nombre;
     private String descripcion;
     private BigDecimal rendimientoEstimado;
+    private Integer tiempoPreparacionMin;
+    private Integer tiempoHorneadoMin;
     private Boolean activo;
     private LocalDateTime deletedAt;
     private String motivoBaja;

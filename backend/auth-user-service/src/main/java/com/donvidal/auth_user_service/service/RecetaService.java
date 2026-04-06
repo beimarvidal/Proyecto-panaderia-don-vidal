@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,11 +55,17 @@ public class RecetaService {
         Product producto = productRepository.findById(request.getProductoId())
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
 
+        if (!Boolean.TRUE.equals(producto.getActivo())) {
+            throw new RuntimeException("El producto está inactivo");
+        }
+
         Receta receta = Receta.builder()
                 .producto(producto)
                 .nombre(request.getNombre().trim())
                 .descripcion(normalizeNullable(request.getDescripcion()))
                 .rendimientoEstimado(request.getRendimientoEstimado())
+                .tiempoPreparacionMin(request.getTiempoPreparacionMin())
+                .tiempoHorneadoMin(request.getTiempoHorneadoMin())
                 .activo(true)
                 .deletedAt(null)
                 .motivoBaja(null)
@@ -71,12 +78,19 @@ public class RecetaService {
 
         for (DetalleRecetaRequest detalleReq : request.getDetalles()) {
             MateriaPrima materiaPrima = materiaPrimaRepository.findById(detalleReq.getMateriaPrimaId())
-                    .orElseThrow(() -> new RuntimeException("Materia prima no encontrada: " + detalleReq.getMateriaPrimaId()));
+                    .orElseThrow(() -> new RuntimeException(
+                            "Materia prima no encontrada: " + detalleReq.getMateriaPrimaId()
+                    ));
+
+            if (!Boolean.TRUE.equals(materiaPrima.getActivo())) {
+                throw new RuntimeException("La materia prima está inactiva: " + materiaPrima.getNombre());
+            }
 
             DetalleReceta detalle = DetalleReceta.builder()
                     .receta(receta)
                     .materiaPrima(materiaPrima)
                     .cantidadRequerida(detalleReq.getCantidadRequerida())
+                    .unidadMedida(normalizeNullable(detalleReq.getUnidadMedida()))
                     .build();
 
             detalle = detalleRecetaRepository.save(detalle);
@@ -99,10 +113,16 @@ public class RecetaService {
         Product producto = productRepository.findById(request.getProductoId())
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
 
+        if (!Boolean.TRUE.equals(producto.getActivo())) {
+            throw new RuntimeException("El producto está inactivo");
+        }
+
         receta.setProducto(producto);
         receta.setNombre(request.getNombre().trim());
         receta.setDescripcion(normalizeNullable(request.getDescripcion()));
         receta.setRendimientoEstimado(request.getRendimientoEstimado());
+        receta.setTiempoPreparacionMin(request.getTiempoPreparacionMin());
+        receta.setTiempoHorneadoMin(request.getTiempoHorneadoMin());
 
         if (request.getActivo() != null) {
             receta.setActivo(request.getActivo());
@@ -127,12 +147,19 @@ public class RecetaService {
 
         for (DetalleRecetaRequest detalleReq : request.getDetalles()) {
             MateriaPrima materiaPrima = materiaPrimaRepository.findById(detalleReq.getMateriaPrimaId())
-                    .orElseThrow(() -> new RuntimeException("Materia prima no encontrada: " + detalleReq.getMateriaPrimaId()));
+                    .orElseThrow(() -> new RuntimeException(
+                            "Materia prima no encontrada: " + detalleReq.getMateriaPrimaId()
+                    ));
+
+            if (!Boolean.TRUE.equals(materiaPrima.getActivo())) {
+                throw new RuntimeException("La materia prima está inactiva: " + materiaPrima.getNombre());
+            }
 
             DetalleReceta detalle = DetalleReceta.builder()
                     .receta(receta)
                     .materiaPrima(materiaPrima)
                     .cantidadRequerida(detalleReq.getCantidadRequerida())
+                    .unidadMedida(normalizeNullable(detalleReq.getUnidadMedida()))
                     .build();
 
             detalle = detalleRecetaRepository.save(detalle);
@@ -176,14 +203,29 @@ public class RecetaService {
     }
 
     private void validateCreate(CreateRecetaRequest request) {
-        validateCommon(request.getProductoId(), request.getNombre(), request.getRendimientoEstimado(), request.getDetalles());
+        validateCommon(
+                request.getProductoId(),
+                request.getNombre(),
+                request.getRendimientoEstimado(),
+                request.getDetalles()
+        );
     }
 
     private void validateUpdate(UpdateRecetaRequest request) {
-        validateCommon(request.getProductoId(), request.getNombre(), request.getRendimientoEstimado(), request.getDetalles());
+        validateCommon(
+                request.getProductoId(),
+                request.getNombre(),
+                request.getRendimientoEstimado(),
+                request.getDetalles()
+        );
     }
 
-    private void validateCommon(Long productoId, String nombre, java.math.BigDecimal rendimientoEstimado, List<DetalleRecetaRequest> detalles) {
+    private void validateCommon(
+            Long productoId,
+            String nombre,
+            BigDecimal rendimientoEstimado,
+            List<DetalleRecetaRequest> detalles
+    ) {
         if (productoId == null) {
             throw new RuntimeException("El producto es obligatorio");
         }
@@ -192,7 +234,7 @@ public class RecetaService {
             throw new RuntimeException("El nombre de la receta es obligatorio");
         }
 
-        if (rendimientoEstimado == null || rendimientoEstimado.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+        if (rendimientoEstimado == null || rendimientoEstimado.compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("El rendimiento estimado debe ser mayor a 0");
         }
 
@@ -204,7 +246,8 @@ public class RecetaService {
             if (detalle.getMateriaPrimaId() == null) {
                 throw new RuntimeException("La materia prima es obligatoria en cada detalle");
             }
-            if (detalle.getCantidadRequerida() == null || detalle.getCantidadRequerida().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+            if (detalle.getCantidadRequerida() == null
+                    || detalle.getCantidadRequerida().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new RuntimeException("La cantidad requerida debe ser mayor a 0");
             }
         }
@@ -221,15 +264,17 @@ public class RecetaService {
         List<DetalleRecetaResponse> detalles = receta.getDetalles() == null
                 ? List.of()
                 : receta.getDetalles().stream()
-                    .map(d -> DetalleRecetaResponse.builder()
-                            .id(d.getId())
-                            .materiaPrimaId(d.getMateriaPrima().getId())
-                            .codigoMateriaPrima(d.getMateriaPrima().getCodigo())
-                            .nombreMateriaPrima(d.getMateriaPrima().getNombre())
-                            .unidadMedida(d.getMateriaPrima().getUnidadMedida())
-                            .cantidadRequerida(d.getCantidadRequerida())
-                            .build())
-                    .toList();
+                .map(d -> DetalleRecetaResponse.builder()
+                        .id(d.getId())
+                        .materiaPrimaId(d.getMateriaPrima().getId())
+                        .codigoMateriaPrima(d.getMateriaPrima().getCodigo())
+                        .nombreMateriaPrima(d.getMateriaPrima().getNombre())
+                        .unidadMedida(d.getUnidadMedida() != null
+                                ? d.getUnidadMedida()
+                                : d.getMateriaPrima().getUnidadMedida())
+                        .cantidadRequerida(d.getCantidadRequerida())
+                        .build())
+                .toList();
 
         return RecetaResponse.builder()
                 .id(receta.getId())
@@ -238,6 +283,8 @@ public class RecetaService {
                 .nombre(receta.getNombre())
                 .descripcion(receta.getDescripcion())
                 .rendimientoEstimado(receta.getRendimientoEstimado())
+                .tiempoPreparacionMin(receta.getTiempoPreparacionMin())
+                .tiempoHorneadoMin(receta.getTiempoHorneadoMin())
                 .activo(receta.getActivo())
                 .deletedAt(receta.getDeletedAt())
                 .motivoBaja(receta.getMotivoBaja())

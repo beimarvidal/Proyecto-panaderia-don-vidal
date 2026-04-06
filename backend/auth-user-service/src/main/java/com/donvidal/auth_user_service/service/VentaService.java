@@ -21,8 +21,13 @@ public class VentaService {
     private final DetalleVentaRepository detalleVentaRepository;
     private final ClienteRepository clienteRepository;
     private final ProductRepository productRepository;
+    private final UserRepository userRepository;
 
-    private static final Set<String> ESTADOS_VALIDOS = Set.of("pendiente", "pagado", "entregado", "cancelado");
+    private static final Set<String> ESTADOS_VALIDOS =
+            Set.of("pendiente", "pagado", "entregado", "cancelado");
+
+    private static final Set<String> TIPOS_VENTA_VALIDOS =
+            Set.of("mostrador", "pedido", "delivery");
 
     public List<VentaResponse> getActiveVentas() {
         return ventaRepository.findByActivoTrue()
@@ -65,10 +70,27 @@ public class VentaService {
             }
         }
 
+        User user = null;
+        if (request.getUserId() != null) {
+            user = userRepository.findById(request.getUserId())
+                    .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+            if (!Boolean.TRUE.equals(user.getActivo())) {
+                throw new RuntimeException("El usuario está inactivo");
+            }
+        }
+
+        BigDecimal descuentoVenta = request.getDescuento() != null
+                ? request.getDescuento()
+                : BigDecimal.ZERO;
+
         Venta venta = Venta.builder()
                 .cliente(cliente)
+                .user(user)
                 .metodoPago(normalizeNullable(request.getMetodoPago()))
                 .estado(normalizeEstado(request.getEstado()))
+                .tipoVenta(normalizeTipoVenta(request.getTipoVenta()))
+                .descuento(descuentoVenta)
                 .observaciones(normalizeNullable(request.getObservaciones()))
                 .activo(true)
                 .deletedAt(null)
@@ -84,15 +106,35 @@ public class VentaService {
 
         for (DetalleVentaRequest detalleReq : request.getDetalles()) {
             Product producto = productRepository.findById(detalleReq.getProductoId())
-                    .orElseThrow(() -> new RuntimeException("Producto no encontrado: " + detalleReq.getProductoId()));
+                    .orElseThrow(() -> new RuntimeException(
+                            "Producto no encontrado: " + detalleReq.getProductoId()
+                    ));
 
-            BigDecimal subtotal = detalleReq.getCantidad().multiply(detalleReq.getPrecioUnitario());
+            if (!Boolean.TRUE.equals(producto.getActivo())) {
+                throw new RuntimeException("El producto está inactivo: " + producto.getNombre());
+            }
+
+            BigDecimal descuentoLinea = detalleReq.getDescuento() != null
+                    ? detalleReq.getDescuento()
+                    : BigDecimal.ZERO;
+
+            BigDecimal subtotalBruto = detalleReq.getCantidad()
+                    .multiply(detalleReq.getPrecioUnitario());
+
+            if (descuentoLinea.compareTo(subtotalBruto) > 0) {
+                throw new RuntimeException(
+                        "El descuento no puede ser mayor al subtotal del producto: " + producto.getNombre()
+                );
+            }
+
+            BigDecimal subtotal = subtotalBruto.subtract(descuentoLinea);
 
             DetalleVenta detalle = DetalleVenta.builder()
                     .venta(venta)
                     .producto(producto)
                     .cantidad(detalleReq.getCantidad())
                     .precioUnitario(detalleReq.getPrecioUnitario())
+                    .descuento(descuentoLinea)
                     .subtotal(subtotal)
                     .build();
 
@@ -101,6 +143,12 @@ public class VentaService {
 
             total = total.add(subtotal);
         }
+
+        if (descuentoVenta.compareTo(total) > 0) {
+            throw new RuntimeException("El descuento global no puede ser mayor al total de la venta");
+        }
+
+        total = total.subtract(descuentoVenta);
 
         venta.setTotal(total);
         venta.setDetalles(detallesGuardados);
@@ -158,6 +206,15 @@ public class VentaService {
             throw new RuntimeException("Estado inválido. Use: pendiente, pagado, entregado o cancelado");
         }
 
+        String tipoVenta = normalizeTipoVenta(request.getTipoVenta());
+        if (!TIPOS_VENTA_VALIDOS.contains(tipoVenta)) {
+            throw new RuntimeException("Tipo de venta inválido. Use: mostrador, pedido o delivery");
+        }
+
+        if (request.getDescuento() != null && request.getDescuento().compareTo(BigDecimal.ZERO) < 0) {
+            throw new RuntimeException("El descuento global no puede ser negativo");
+        }
+
         for (DetalleVentaRequest d : request.getDetalles()) {
             if (d.getProductoId() == null) {
                 throw new RuntimeException("El producto es obligatorio en cada detalle");
@@ -168,6 +225,9 @@ public class VentaService {
             if (d.getPrecioUnitario() == null || d.getPrecioUnitario().compareTo(BigDecimal.ZERO) < 0) {
                 throw new RuntimeException("El precio unitario no puede ser negativo");
             }
+            if (d.getDescuento() != null && d.getDescuento().compareTo(BigDecimal.ZERO) < 0) {
+                throw new RuntimeException("El descuento por línea no puede ser negativo");
+            }
         }
     }
 
@@ -176,6 +236,13 @@ public class VentaService {
             return "pendiente";
         }
         return estado.trim().toLowerCase();
+    }
+
+    private String normalizeTipoVenta(String tipoVenta) {
+        if (tipoVenta == null || tipoVenta.trim().isEmpty()) {
+            return "mostrador";
+        }
+        return tipoVenta.trim().toLowerCase();
     }
 
     private String normalizeNullable(String value) {
@@ -189,15 +256,16 @@ public class VentaService {
         List<DetalleVentaResponse> detalles = venta.getDetalles() == null
                 ? List.of()
                 : venta.getDetalles().stream()
-                    .map(d -> DetalleVentaResponse.builder()
-                            .id(d.getId())
-                            .productoId(d.getProducto().getId())
-                            .nombreProducto(d.getProducto().getNombre())
-                            .cantidad(d.getCantidad())
-                            .precioUnitario(d.getPrecioUnitario())
-                            .subtotal(d.getSubtotal())
-                            .build())
-                    .toList();
+                .map(d -> DetalleVentaResponse.builder()
+                        .id(d.getId())
+                        .productoId(d.getProducto().getId())
+                        .nombreProducto(d.getProducto().getNombre())
+                        .cantidad(d.getCantidad())
+                        .precioUnitario(d.getPrecioUnitario())
+                        .descuento(d.getDescuento())
+                        .subtotal(d.getSubtotal())
+                        .build())
+                .toList();
 
         String nombreCliente = venta.getCliente() == null
                 ? "Cliente ocasional"
@@ -209,10 +277,13 @@ public class VentaService {
                 .id(venta.getId())
                 .clienteId(clienteId)
                 .nombreCliente(nombreCliente)
+                .userId(venta.getUser() != null ? venta.getUser().getId() : null)
                 .fechaVenta(venta.getFechaVenta())
                 .total(venta.getTotal())
                 .metodoPago(venta.getMetodoPago())
                 .estado(venta.getEstado())
+                .tipoVenta(venta.getTipoVenta())
+                .descuento(venta.getDescuento())
                 .observaciones(venta.getObservaciones())
                 .activo(venta.getActivo())
                 .deletedAt(venta.getDeletedAt())

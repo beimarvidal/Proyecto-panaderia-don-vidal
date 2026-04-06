@@ -33,6 +33,12 @@ public class Receta {
     @Column(name = "rendimiento_estimado", nullable = false, precision = 12, scale = 2)
     private BigDecimal rendimientoEstimado;
 
+    @Column(name = "tiempo_preparacion_min")
+    private Integer tiempoPreparacionMin;
+
+    @Column(name = "tiempo_horneado_min")
+    private Integer tiempoHorneadoMin;
+
     @Column(nullable = false)
     private Boolean activo;
 

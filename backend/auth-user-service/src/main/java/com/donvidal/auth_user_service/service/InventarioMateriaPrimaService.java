@@ -18,7 +18,6 @@ public class InventarioMateriaPrimaService {
     private final InventarioMateriaPrimaRepository inventarioRepository;
     private final MateriaPrimaRepository materiaPrimaRepository;
 
-    // LISTARTODOINVENTARIO
     public List<InventarioMateriaPrimaResponse> getAll() {
         return inventarioRepository.findAll()
                 .stream()
@@ -26,9 +25,7 @@ public class InventarioMateriaPrimaService {
                 .toList();
     }
 
-    // OBTENER POR MATERIA PRIMA
     public InventarioMateriaPrimaResponse getByMateriaPrima(Long materiaPrimaId) {
-
         MateriaPrima materiaPrima = materiaPrimaRepository.findById(materiaPrimaId)
                 .orElseThrow(() -> new RuntimeException("Materia prima no encontrada"));
 
@@ -38,9 +35,7 @@ public class InventarioMateriaPrimaService {
         return mapToResponse(inventario);
     }
 
-    // CREAR INVENTARIO (SE USA SOLO UNA VEZ)
     public InventarioMateriaPrimaResponse create(Long materiaPrimaId) {
-
         MateriaPrima materiaPrima = materiaPrimaRepository.findById(materiaPrimaId)
                 .orElseThrow(() -> new RuntimeException("Materia prima no encontrada"));
 
@@ -56,14 +51,16 @@ public class InventarioMateriaPrimaService {
         return mapToResponse(inventarioRepository.save(inventario));
     }
 
-    // AJUSTE MANUAL DE STOCK
     public InventarioMateriaPrimaResponse updateStock(Long materiaPrimaId, BigDecimal nuevaCantidad) {
-
         MateriaPrima materiaPrima = materiaPrimaRepository.findById(materiaPrimaId)
                 .orElseThrow(() -> new RuntimeException("Materia prima no encontrada"));
 
         InventarioMateriaPrima inventario = inventarioRepository.findByMateriaPrima(materiaPrima)
                 .orElseThrow(() -> new RuntimeException("Inventario no encontrado"));
+
+        if (nuevaCantidad == null) {
+            throw new RuntimeException("La cantidad es obligatoria");
+        }
 
         if (nuevaCantidad.compareTo(BigDecimal.ZERO) < 0) {
             throw new RuntimeException("El stock no puede ser negativo");
@@ -74,6 +71,13 @@ public class InventarioMateriaPrimaService {
         return mapToResponse(inventarioRepository.save(inventario));
     }
 
+    public List<InventarioMateriaPrimaResponse> getStockBajo() {
+        return inventarioRepository.findStockBajo()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
     private InventarioMateriaPrimaResponse mapToResponse(InventarioMateriaPrima inv) {
         return InventarioMateriaPrimaResponse.builder()
                 .id(inv.getId())
@@ -82,6 +86,8 @@ public class InventarioMateriaPrimaService {
                 .nombre(inv.getMateriaPrima().getNombre())
                 .unidadMedida(inv.getMateriaPrima().getUnidadMedida())
                 .cantidadDisponible(inv.getCantidadDisponible())
+                .stockMinimo(inv.getMateriaPrima().getStockMinimo())
+                .activo(inv.getMateriaPrima().getActivo())
                 .ultimaActualizacion(inv.getUltimaActualizacion())
                 .build();
     }

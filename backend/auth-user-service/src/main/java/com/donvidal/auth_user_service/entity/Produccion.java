@@ -36,7 +36,10 @@ public class Produccion {
     private BigDecimal cantidadProducida;
 
     @Column(nullable = false, length = 20)
-    private String estado; // completado
+    private String estado; // planificado, en_proceso, completado, cancelado
+
+    @Column(name = "numero_lote", length = 50)
+    private String numeroLote;
 
     @Column(columnDefinition = "TEXT")
     private String observaciones;

@@ -13,13 +13,14 @@ import java.time.LocalDateTime;
 public class InventarioMateriaPrimaResponse {
 
     private Long id;
-
     private Long materiaPrimaId;
     private String codigo;
     private String nombre;
     private String unidadMedida;
 
     private BigDecimal cantidadDisponible;
+    private BigDecimal stockMinimo;
+    private Boolean activo;
 
     private LocalDateTime ultimaActualizacion;
 }

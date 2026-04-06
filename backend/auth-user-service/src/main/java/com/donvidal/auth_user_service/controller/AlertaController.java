@@ -5,12 +5,11 @@ import com.donvidal.auth_user_service.dto.ApiResponse;
 import com.donvidal.auth_user_service.dto.CreateAlertaRequest;
 import com.donvidal.auth_user_service.dto.DeleteAlertaRequest;
 import com.donvidal.auth_user_service.service.AlertaService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import jakarta.validation.Valid;
+
 import java.util.List;
-import java.util.Map;
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/alertas")
@@ -54,14 +53,15 @@ public class AlertaController {
                 .build();
     }
 
-@PostMapping("/generate/stock-minimo")
-public ApiResponse<Integer> generateStockMinimoAlerts() {
-    return ApiResponse.<Integer>builder()
-            .success(true)
-            .message("Alertas de stock mínimo generadas correctamente")
-            .data(alertaService.generarAlertasStockMinimo())
-            .build();
-}
+    @PostMapping("/generate/stock-minimo")
+    public ApiResponse<Integer> generateStockMinimoAlerts() {
+        return ApiResponse.<Integer>builder()
+                .success(true)
+                .message("Alertas de stock mínimo generadas correctamente")
+                .data(alertaService.generarAlertasStockMinimo())
+                .build();
+    }
+
     @PatchMapping("/{id}/attend")
     public ApiResponse<AlertaResponse> markAsAttended(@PathVariable Long id) {
         return ApiResponse.<AlertaResponse>builder()
@@ -81,8 +81,10 @@ public ApiResponse<Integer> generateStockMinimoAlerts() {
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<AlertaResponse> deleteAlerta(@PathVariable Long id,
-            @Valid @RequestBody(required = false) DeleteAlertaRequest request) {
+    public ApiResponse<AlertaResponse> deleteAlerta(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) DeleteAlertaRequest request
+    ) {
         return ApiResponse.<AlertaResponse>builder()
                 .success(true)
                 .message("Alerta dada de baja correctamente")

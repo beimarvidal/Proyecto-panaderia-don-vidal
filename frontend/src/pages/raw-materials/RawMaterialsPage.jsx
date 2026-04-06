@@ -1,7 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Pencil,
-  Trash2,
   Plus,
   Wheat,
   TriangleAlert,
@@ -9,11 +8,12 @@ import {
   CircleX,
   Package,
   Scale,
-  Layers3,
   Box,
   CheckCircle2,
   AlertTriangle,
   Factory,
+  RotateCcw,
+  Truck,
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
@@ -27,109 +27,54 @@ import SearchInput from "../../components/common/SearchInput";
 import TableContainer from "../../components/common/TableContainer";
 import FormError from "../../components/common/FormError";
 import Badge from "../../components/common/Badge";
+import RowActions from "../../components/common/RowActions";
+import { useToast } from "../../context/ToastContext";
 
-const initialRawMaterials = [
-  {
-    id: 1,
-    name: "Harina de trigo",
-    code: "MAT-001",
-    category: "Harinas",
-    unit: "Kg",
-    stock: 120,
-    minStock: 50,
-    cost: 3.8,
-    supplier: "Distribuidora La Estrella",
-    status: "Activo",
-  },
-  {
-    id: 2,
-    name: "Levadura",
-    code: "MAT-002",
-    category: "Fermentos",
-    unit: "Kg",
-    stock: 12,
-    minStock: 20,
-    cost: 18.5,
-    supplier: "Insumos Panaderos SRL",
-    status: "Activo",
-  },
-  {
-    id: 3,
-    name: "Azúcar",
-    code: "MAT-003",
-    category: "Endulzantes",
-    unit: "Kg",
-    stock: 40,
-    minStock: 25,
-    cost: 5.2,
-    supplier: "Comercial Andina",
-    status: "Activo",
-  },
-  {
-    id: 4,
-    name: "Manteca",
-    code: "MAT-004",
-    category: "Grasas",
-    unit: "Kg",
-    stock: 8,
-    minStock: 15,
-    cost: 14.9,
-    supplier: "Comercial Andina",
-    status: "Inactivo",
-  },
-];
+import {
+  getMateriasPrimas,
+  getMateriasPrimasActivas,
+  getMateriasPrimasInactivas,
+  createMateriaPrima,
+  updateMateriaPrima,
+  deleteMateriaPrima,
+  restoreMateriaPrima,
+} from "../../services/rawMaterialService";
+
+import { getProveedoresActivos } from "../../services/proveedorService";
 
 const emptyForm = {
-  name: "",
-  code: "",
-  category: "Harinas",
-  unit: "Kg",
-  stock: "",
-  minStock: "",
-  cost: "",
-  supplier: "",
-  status: "Activo",
+  nombre: "",
+  codigo: "",
+  descripcion: "",
+  unidadMedida: "Kg",
+  precioUnitario: "",
+  stockMinimo: "",
+  proveedorId: "",
+  activo: true,
 };
 
 function StatusBadge({ value }) {
-  const active = value === "Activo";
+  const active = value === true || value === "Activo";
 
   return (
     <Badge
       variant={active ? "success" : "danger"}
       icon={active ? CircleCheck : CircleX}
     >
-      {value}
+      {active ? "Activo" : "Inactivo"}
     </Badge>
   );
 }
 
-function CategoryBadge({ value }) {
-  const variants = {
-    Harinas: "warning",
-    Fermentos: "info",
-    Endulzantes: "violet",
-    Grasas: "danger",
-    Lacteos: "success",
-    Otros: "neutral",
-  };
-
-  return (
-    <Badge variant={variants[value] || "neutral"} icon={Layers3}>
-      {value}
-    </Badge>
-  );
-}
-
-function StockBadge({ stock, minStock, unit }) {
-  const low = Number(stock) <= Number(minStock);
+function StockBadge({ minStock, unit }) {
+  const low = Number(minStock) <= 0;
 
   return (
     <Badge
       variant={low ? "danger" : "success"}
       icon={low ? TriangleAlert : Package}
     >
-      {stock} {unit}
+      Min: {minStock} {unit}
     </Badge>
   );
 }
@@ -142,6 +87,7 @@ function InputField({
   type = "text",
   placeholder = "",
   required = false,
+  min,
 }) {
   return (
     <div className="space-y-2">
@@ -153,6 +99,7 @@ function InputField({
         onChange={onChange}
         placeholder={placeholder}
         required={required}
+        min={min}
         className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40"
       />
     </div>
@@ -169,18 +116,31 @@ function SelectField({ label, name, value, onChange, options }) {
         onChange={onChange}
         className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40"
       >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
+        {options.map((option) => {
+          const optionValue =
+            typeof option === "object" ? option.value : option;
+          const optionLabel =
+            typeof option === "object" ? option.label : option;
+
+          return (
+            <option key={String(optionValue)} value={optionValue}>
+              {optionLabel}
+            </option>
+          );
+        })}
       </select>
     </div>
   );
 }
 
 function RawMaterialsPage() {
-  const [rawMaterials, setRawMaterials] = useState(initialRawMaterials);
+  const { showToast } = useToast();
+
+  const [rawMaterials, setRawMaterials] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState("active");
+
   const [search, setSearch] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRawMaterial, setEditingRawMaterial] = useState(null);
@@ -189,31 +149,79 @@ function RawMaterialsPage() {
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
 
+  useEffect(() => {
+    loadRawMaterialsByMode(viewMode);
+  }, [viewMode]);
+
+  useEffect(() => {
+    loadSuppliers();
+  }, []);
+
+  const loadSuppliers = async () => {
+    try {
+      const data = await getProveedoresActivos();
+      setSuppliers(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error(error);
+      showToast({
+        type: "danger",
+        title: "Error al cargar proveedores",
+        message: "No se pudieron obtener los proveedores activos.",
+      });
+    }
+  };
+
+  const loadRawMaterialsByMode = async (mode) => {
+    try {
+      setLoading(true);
+
+      let data = [];
+
+      if (mode === "inactive") {
+        data = await getMateriasPrimasInactivas();
+      } else if (mode === "all") {
+        data = await getMateriasPrimas();
+      } else {
+        data = await getMateriasPrimasActivas();
+      }
+
+      setRawMaterials(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error(error);
+      showToast({
+        type: "danger",
+        title: "Error al cargar materias primas",
+        message: "No se pudo obtener la información del backend.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const filteredRawMaterials = useMemo(() => {
     const term = search.toLowerCase().trim();
 
     if (!term) return rawMaterials;
 
-    return rawMaterials.filter(
-      (item) =>
-        item.name.toLowerCase().includes(term) ||
-        item.code.toLowerCase().includes(term) ||
-        item.category.toLowerCase().includes(term) ||
-        item.unit.toLowerCase().includes(term) ||
-        item.supplier.toLowerCase().includes(term) ||
-        item.status.toLowerCase().includes(term)
-    );
+    return rawMaterials.filter((item) => {
+      return (
+        (item.nombre || "").toLowerCase().includes(term) ||
+        (item.codigo || "").toLowerCase().includes(term) ||
+        (item.descripcion || "").toLowerCase().includes(term) ||
+        (item.unidadMedida || "").toLowerCase().includes(term) ||
+        (item.proveedorNombre || "").toLowerCase().includes(term) ||
+        (item.activo ? "activo" : "inactivo").includes(term)
+      );
+    });
   }, [rawMaterials, search]);
 
   const stats = useMemo(() => {
     const total = rawMaterials.length;
-    const active = rawMaterials.filter((i) => i.status === "Activo").length;
-    const lowStock = rawMaterials.filter(
-      (i) => Number(i.stock) <= Number(i.minStock)
-    ).length;
-    const harinas = rawMaterials.filter((i) => i.category === "Harinas").length;
+    const active = rawMaterials.filter((i) => i.activo).length;
+    const inactive = rawMaterials.filter((i) => !i.activo).length;
+    const withSupplier = rawMaterials.filter((i) => i.proveedorId != null).length;
 
-    return { total, active, lowStock, harinas };
+    return { total, active, inactive, withSupplier };
   }, [rawMaterials]);
 
   const openCreateModal = () => {
@@ -226,15 +234,14 @@ function RawMaterialsPage() {
   const openEditModal = (item) => {
     setEditingRawMaterial(item);
     setForm({
-      name: item.name,
-      code: item.code,
-      category: item.category,
-      unit: item.unit,
-      stock: item.stock,
-      minStock: item.minStock,
-      cost: item.cost,
-      supplier: item.supplier,
-      status: item.status,
+      nombre: item.nombre || "",
+      codigo: item.codigo || "",
+      descripcion: item.descripcion || "",
+      unidadMedida: item.unidadMedida || "Kg",
+      precioUnitario: item.precioUnitario ?? "",
+      stockMinimo: item.stockMinimo ?? "",
+      proveedorId: item.proveedorId ?? "",
+      activo: item.activo ?? true,
     });
     setErrors({});
     setIsFormOpen(true);
@@ -249,157 +256,207 @@ function RawMaterialsPage() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+
     setForm((prev) => ({
       ...prev,
-      [name]: value,
+      [name]: name === "activo" ? value === "true" : value,
     }));
   };
 
   const validateForm = () => {
     const newErrors = {};
 
-    if (!form.name.trim()) newErrors.name = "El nombre es obligatorio";
-    if (!form.code.trim()) newErrors.code = "El código es obligatorio";
-    if (!form.supplier.trim()) newErrors.supplier = "El proveedor es obligatorio";
-
-    if (form.stock === "" || Number(form.stock) < 0) {
-      newErrors.stock = "El stock debe ser 0 o mayor";
+    if (!form.nombre.trim()) newErrors.nombre = "El nombre es obligatorio";
+    if (!form.codigo.trim()) newErrors.codigo = "El código es obligatorio";
+    if (!form.unidadMedida.trim()) {
+      newErrors.unidadMedida = "La unidad de medida es obligatoria";
     }
-
-    if (form.minStock === "" || Number(form.minStock) < 0) {
-      newErrors.minStock = "El stock mínimo debe ser 0 o mayor";
+    if (form.precioUnitario === "" || Number(form.precioUnitario) < 0) {
+      newErrors.precioUnitario = "El precio unitario debe ser 0 o mayor";
     }
-
-    if (form.cost === "" || Number(form.cost) < 0) {
-      newErrors.cost = "El costo debe ser 0 o mayor";
+    if (form.stockMinimo === "" || Number(form.stockMinimo) < 0) {
+      newErrors.stockMinimo = "El stock mínimo debe ser 0 o mayor";
+    }
+    if (!form.proveedorId) {
+      newErrors.proveedorId = "El proveedor es obligatorio";
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!validateForm()) return;
 
-    if (editingRawMaterial) {
-      setRawMaterials((prev) =>
-        prev.map((item) =>
-          item.id === editingRawMaterial.id
-            ? {
-                ...item,
-                name: form.name,
-                code: form.code,
-                category: form.category,
-                unit: form.unit,
-                stock: Number(form.stock),
-                minStock: Number(form.minStock),
-                cost: Number(form.cost),
-                supplier: form.supplier,
-                status: form.status,
-              }
-            : item
-        )
-      );
-    } else {
-      const newRawMaterial = {
-        id: Date.now(),
-        name: form.name,
-        code: form.code,
-        category: form.category,
-        unit: form.unit,
-        stock: Number(form.stock),
-        minStock: Number(form.minStock),
-        cost: Number(form.cost),
-        supplier: form.supplier,
-        status: form.status,
-      };
+    const payload = {
+      codigo: form.codigo.trim(),
+      nombre: form.nombre.trim(),
+      descripcion: form.descripcion.trim() || null,
+      unidadMedida: form.unidadMedida.trim(),
+      precioUnitario: Number(form.precioUnitario),
+      stockMinimo: Number(form.stockMinimo),
+      proveedorId: Number(form.proveedorId),
+      activo: form.activo,
+    };
 
-      setRawMaterials((prev) => [newRawMaterial, ...prev]);
+    try {
+      if (editingRawMaterial) {
+        await updateMateriaPrima(editingRawMaterial.id, payload);
+
+        showToast({
+          type: "success",
+          title: "Materia prima actualizada",
+          message: "Los cambios se guardaron correctamente.",
+        });
+      } else {
+        await createMateriaPrima(payload);
+
+        showToast({
+          type: "success",
+          title: "Materia prima registrada",
+          message: "La materia prima fue creada correctamente.",
+        });
+      }
+
+      await loadRawMaterialsByMode(viewMode);
+      closeFormModal();
+    } catch (error) {
+      console.error(error);
+
+      showToast({
+        type: "danger",
+        title: editingRawMaterial ? "Error al actualizar" : "Error al registrar",
+        message: error?.message || "Verifica los datos y la conexión con el backend.",
+      });
     }
-
-    closeFormModal();
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!rawMaterialToDelete) return;
 
-    setRawMaterials((prev) =>
-      prev.filter((item) => item.id !== rawMaterialToDelete.id)
-    );
-    setRawMaterialToDelete(null);
+    try {
+      await deleteMateriaPrima(rawMaterialToDelete.id, "Baja desde frontend");
+      await loadRawMaterialsByMode(viewMode);
+
+      showToast({
+        type: "warning",
+        title: "Materia prima dada de baja",
+        message: "La materia prima fue desactivada correctamente.",
+      });
+    } catch (error) {
+      console.error(error);
+
+      showToast({
+        type: "danger",
+        title: "Error al dar de baja",
+        message: "No se pudo dar de baja la materia prima.",
+      });
+    } finally {
+      setRawMaterialToDelete(null);
+    }
+  };
+
+  const handleRestore = async (item) => {
+    try {
+      await restoreMateriaPrima(item.id);
+      await loadRawMaterialsByMode(viewMode);
+
+      showToast({
+        type: "success",
+        title: "Materia prima reactivada",
+        message: "La materia prima fue restaurada correctamente.",
+      });
+    } catch (error) {
+      console.error(error);
+
+      showToast({
+        type: "danger",
+        title: "Error al restaurar",
+        message: "No se pudo restaurar la materia prima.",
+      });
+    }
   };
 
   const columns = [
     {
-      key: "name",
+      key: "nombre",
       label: "Materia prima",
       render: (row) => (
         <div>
-          <p className="font-semibold text-slate-800">{row.name}</p>
-          <p className="text-xs text-slate-500">{row.code}</p>
+          <p className="font-semibold text-slate-800">{row.nombre}</p>
+          <p className="text-xs text-slate-500">{row.codigo}</p>
         </div>
       ),
     },
     {
-      key: "category",
-      label: "Categoría",
-      render: (row) => <CategoryBadge value={row.category} />,
-    },
-    {
-      key: "stock",
-      label: "Stock actual",
+      key: "descripcion",
+      label: "Descripción",
       render: (row) => (
-        <StockBadge stock={row.stock} minStock={row.minStock} unit={row.unit} />
+        <span className="text-slate-700">{row.descripcion || "-"}</span>
       ),
     },
     {
-      key: "minStock",
+      key: "unidadMedida",
+      label: "Unidad",
+      render: (row) => (
+        <div className="flex items-center gap-2 text-slate-700">
+          <Scale size={15} className="text-slate-400" />
+          <span>{row.unidadMedida}</span>
+        </div>
+      ),
+    },
+    {
+      key: "stockMinimo",
       label: "Stock mínimo",
       render: (row) => (
-        <span className="text-slate-700">
-          {row.minStock} {row.unit}
+        <StockBadge minStock={row.stockMinimo} unit={row.unidadMedida} />
+      ),
+    },
+    {
+      key: "precioUnitario",
+      label: "Precio unitario",
+      render: (row) => (
+        <span className="font-medium text-slate-700">
+          Bs {row.precioUnitario}
         </span>
       ),
     },
     {
-      key: "cost",
-      label: "Costo unitario",
+      key: "proveedorNombre",
+      label: "Proveedor",
       render: (row) => (
-        <span className="font-medium text-slate-700">Bs {row.cost}</span>
+        <div className="flex items-center gap-2 text-slate-700">
+          <Truck size={15} className="text-slate-400" />
+          <span>{row.proveedorNombre || "-"}</span>
+        </div>
       ),
     },
     {
-      key: "supplier",
-      label: "Proveedor",
-      render: (row) => <span className="text-slate-700">{row.supplier}</span>,
-    },
-    {
-      key: "status",
+      key: "activo",
       label: "Estado",
-      render: (row) => <StatusBadge value={row.status} />,
+      render: (row) => <StatusBadge value={row.activo} />,
     },
     {
       key: "actions",
       label: "Acciones",
       render: (row) => (
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => openEditModal(row)}
-            className="rounded-xl bg-amber-100 p-2 text-amber-700 transition hover:bg-amber-200"
-            title="Editar"
-          >
-            <Pencil size={16} />
-          </button>
-
-          <button
-            onClick={() => setRawMaterialToDelete(row)}
-            className="rounded-xl bg-red-100 p-2 text-red-700 transition hover:bg-red-200"
-            title="Eliminar"
-          >
-            <Trash2 size={16} />
-          </button>
+          {!row.activo ? (
+            <button
+              onClick={() => handleRestore(row)}
+              className="rounded-xl bg-emerald-100 p-2 text-emerald-700 transition hover:bg-emerald-200"
+              title="Reactivar"
+            >
+              <RotateCcw size={16} />
+            </button>
+          ) : (
+            <RowActions
+              onEdit={() => openEditModal(row)}
+              onDelete={() => setRawMaterialToDelete(row)}
+            />
+          )}
         </div>
       ),
     },
@@ -409,7 +466,7 @@ function RawMaterialsPage() {
     <AppLayout>
       <PageHeader
         title="Materia Prima"
-        subtitle="Control de insumos e inventario base"
+        subtitle="Control de insumos y relación con proveedores"
         action={
           <Button onClick={openCreateModal} className="gap-2">
             <Plus size={18} />
@@ -422,49 +479,73 @@ function RawMaterialsPage() {
         <StatCard
           title="Total insumos"
           value={stats.total}
-          subtitle="Materias primas registradas"
+          subtitle="Materias primas en la vista actual"
           icon={Box}
         />
         <StatCard
           title="Activos"
           value={stats.active}
-          subtitle="Disponibles para producción"
+          subtitle="Disponibles para uso"
           icon={CheckCircle2}
           iconClassName="bg-emerald-100 text-emerald-700"
           valueClassName="text-emerald-700"
         />
         <StatCard
-          title="Stock bajo"
-          value={stats.lowStock}
-          subtitle="Requieren reposición"
+          title="Inactivos"
+          value={stats.inactive}
+          subtitle="Dados de baja lógica"
           icon={AlertTriangle}
           iconClassName="bg-red-100 text-red-700"
           valueClassName="text-red-700"
         />
         <StatCard
-          title="Harinas"
-          value={stats.harinas}
-          subtitle="Categoría principal"
+          title="Con proveedor"
+          value={stats.withSupplier}
+          subtitle="Relacionados correctamente"
           icon={Factory}
           iconClassName="bg-amber-100 text-amber-700"
           valueClassName="text-amber-700"
         />
       </div>
 
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button
+          variant={viewMode === "active" ? "primary" : "outline"}
+          onClick={() => setViewMode("active")}
+        >
+          Activos
+        </Button>
+
+        <Button
+          variant={viewMode === "inactive" ? "primary" : "outline"}
+          onClick={() => setViewMode("inactive")}
+        >
+          Inactivos
+        </Button>
+
+        <Button
+          variant={viewMode === "all" ? "primary" : "outline"}
+          onClick={() => setViewMode("all")}
+        >
+          Todos
+        </Button>
+      </div>
+
       <TableContainer
         title="Lista de materias primas"
-        subtitle="Administra stock, categorías, costos y proveedores"
+        subtitle="Administra insumos, costos, stock mínimo y proveedor asignado"
         actions={
           <SearchInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre, código, categoría..."
+            placeholder="Buscar por nombre, código, proveedor..."
           />
         }
       >
         <Table
           columns={columns}
           data={filteredRawMaterials}
+          loading={loading}
           emptyTitle="No hay materias primas registradas"
           emptyDescription="Cuando registres insumos, aparecerán en esta tabla."
         />
@@ -481,113 +562,106 @@ function RawMaterialsPage() {
             <div>
               <InputField
                 label="Nombre"
-                name="name"
-                value={form.name}
+                name="nombre"
+                value={form.nombre}
                 onChange={handleChange}
                 placeholder="Ej. Harina de trigo"
                 required
               />
-              <FormError error={errors.name} />
+              <FormError error={errors.nombre} />
             </div>
 
             <div>
               <InputField
                 label="Código"
-                name="code"
-                value={form.code}
+                name="codigo"
+                value={form.codigo}
                 onChange={handleChange}
                 placeholder="Ej. MAT-001"
                 required
               />
-              <FormError error={errors.code} />
+              <FormError error={errors.codigo} />
             </div>
 
-            <div>
-              <SelectField
-                label="Categoría"
-                name="category"
-                value={form.category}
+            <div className="md:col-span-2">
+              <InputField
+                label="Descripción"
+                name="descripcion"
+                value={form.descripcion}
                 onChange={handleChange}
-                options={[
-                  "Harinas",
-                  "Fermentos",
-                  "Endulzantes",
-                  "Grasas",
-                  "Lacteos",
-                  "Otros",
-                ]}
+                placeholder="Ej. Harina para panificación"
               />
+              <FormError error={errors.descripcion} />
             </div>
 
             <div>
               <SelectField
                 label="Unidad de medida"
-                name="unit"
-                value={form.unit}
+                name="unidadMedida"
+                value={form.unidadMedida}
                 onChange={handleChange}
                 options={["Kg", "g", "L", "ml", "Unidad"]}
               />
+              <FormError error={errors.unidadMedida} />
+            </div>
+
+            <div>
+              <SelectField
+                label="Proveedor"
+                name="proveedorId"
+                value={String(form.proveedorId)}
+                onChange={handleChange}
+                options={[
+                  { value: "", label: "Seleccionar proveedor" },
+                  ...suppliers.map((supplier) => ({
+                    value: supplier.id,
+                    label: supplier.nombre,
+                  })),
+                ]}
+              />
+              <FormError error={errors.proveedorId} />
             </div>
 
             <div>
               <InputField
-                label="Stock actual"
-                name="stock"
+                label="Precio unitario"
+                name="precioUnitario"
                 type="number"
-                value={form.stock}
+                min="0"
+                value={form.precioUnitario}
                 onChange={handleChange}
-                placeholder="Ej. 100"
+                placeholder="Ej. 3.80"
                 required
               />
-              <FormError error={errors.stock} />
+              <FormError error={errors.precioUnitario} />
             </div>
 
             <div>
               <InputField
                 label="Stock mínimo"
-                name="minStock"
+                name="stockMinimo"
                 type="number"
-                value={form.minStock}
+                min="0"
+                value={form.stockMinimo}
                 onChange={handleChange}
-                placeholder="Ej. 20"
+                placeholder="Ej. 50"
                 required
               />
-              <FormError error={errors.minStock} />
+              <FormError error={errors.stockMinimo} />
             </div>
 
             <div>
-              <InputField
-                label="Costo unitario"
-                name="cost"
-                type="number"
-                value={form.cost}
-                onChange={handleChange}
-                placeholder="Ej. 5.50"
-                required
-              />
-              <FormError error={errors.cost} />
-            </div>
-
-            <div>
-              <InputField
-                label="Proveedor"
-                name="supplier"
-                value={form.supplier}
-                onChange={handleChange}
-                placeholder="Ej. Distribuidora La Estrella"
-                required
-              />
-              <FormError error={errors.supplier} />
-            </div>
-
-            <div className="md:col-span-2">
               <SelectField
                 label="Estado"
-                name="status"
-                value={form.status}
+                name="activo"
+                value={String(form.activo)}
                 onChange={handleChange}
-                options={["Activo", "Inactivo"]}
+                options={[
+                  { value: "true", label: "Activo" },
+                  { value: "false", label: "Inactivo" },
+                ]}
               />
+              <FormError error={errors.activo} />
             </div>
           </div>
 
@@ -598,24 +672,9 @@ function RawMaterialsPage() {
             </div>
             <p className="mt-2 leading-6">
               Aquí puedes controlar la materia prima usada en producción,
-              registrar el stock disponible, definir stock mínimo y gestionar
-              costos para un mejor control de inventario.
+              definir stock mínimo, costos unitarios y asignar el proveedor
+              responsable de cada insumo.
             </p>
-
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              <div className="flex items-center gap-2 rounded-xl bg-white p-3">
-                <Layers3 size={16} className="text-[#1E3A5F]" />
-                <span>Categorías</span>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl bg-white p-3">
-                <Scale size={16} className="text-[#1E3A5F]" />
-                <span>Unidades</span>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl bg-white p-3">
-                <TriangleAlert size={16} className="text-[#1E3A5F]" />
-                <span>Alertas por stock</span>
-              </div>
-            </div>
           </div>
 
           <div className="flex justify-end gap-3">
@@ -633,10 +692,10 @@ function RawMaterialsPage() {
         isOpen={!!rawMaterialToDelete}
         onClose={() => setRawMaterialToDelete(null)}
         onConfirm={handleDelete}
-        title="Eliminar materia prima"
+        title="Dar de baja materia prima"
         message={
           rawMaterialToDelete
-            ? `¿Seguro que deseas eliminar ${rawMaterialToDelete.name}?`
+            ? `¿Seguro que deseas dar de baja a ${rawMaterialToDelete.nombre}?`
             : ""
         }
       />

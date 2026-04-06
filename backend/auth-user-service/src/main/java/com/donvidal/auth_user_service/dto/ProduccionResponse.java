@@ -28,4 +28,5 @@ public class ProduccionResponse {
     private LocalDateTime creadoEn;
     private LocalDateTime actualizadoEn;
     private List<DetalleProduccionResponse> detalles;
+    private String numeroLote;
 }

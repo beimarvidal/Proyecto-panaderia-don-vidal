@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Bell,
   LogOut,
@@ -11,11 +12,57 @@ import {
 import { useNavigate } from "react-router-dom";
 import { clearAuth } from "../../services/authStorage";
 import { getSessionUser } from "../../services/sessionUser";
+import { getAlertasPendientes } from "../../services/alertService";
+import { useToast } from "../../context/ToastContext";
 import Badge from "../common/Badge";
 
-function Topbar({ onToggleSidebar, onOpenMobileSidebar, darkMode, onToggleDarkMode }) {
+function Topbar({
+  onToggleSidebar,
+  onOpenMobileSidebar,
+  darkMode,
+  onToggleDarkMode,
+}) {
   const navigate = useNavigate();
   const sessionUser = getSessionUser();
+  const { showToast } = useToast();
+
+  const [pendingAlerts, setPendingAlerts] = useState(0);
+  const [toastShown, setToastShown] = useState(false);
+
+  useEffect(() => {
+    loadAlerts();
+
+    const interval = setInterval(() => {
+      loadAlerts();
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const loadAlerts = async () => {
+    try {
+      const data = await getAlertasPendientes();
+      const total = Array.isArray(data) ? data.length : 0;
+
+      setPendingAlerts(total);
+
+      if (total > 0 && !toastShown) {
+        showToast({
+          type: total >= 3 ? "danger" : "warning",
+          title: "Alertas pendientes",
+          message:
+            total === 1
+              ? "Tienes 1 alerta pendiente por revisar."
+              : `Tienes ${total} alertas pendientes por revisar.`,
+        });
+
+        setToastShown(true);
+      }
+    } catch (error) {
+      console.error("Error cargando alertas", error);
+      setPendingAlerts(0);
+    }
+  };
 
   const handleLogout = () => {
     clearAuth();
@@ -49,6 +96,7 @@ function Topbar({ onToggleSidebar, onOpenMobileSidebar, darkMode, onToggleDarkMo
               className="rounded-2xl border border-slate-200 bg-white p-3 text-slate-700 shadow-sm transition hover:scale-105 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
               onClick={handleMenuClick}
               title="Abrir o cerrar menú"
+              type="button"
             >
               <Menu size={20} />
             </button>
@@ -74,12 +122,24 @@ function Topbar({ onToggleSidebar, onOpenMobileSidebar, darkMode, onToggleDarkMo
               onClick={onToggleDarkMode}
               className="rounded-2xl border border-slate-200 bg-white p-3 text-slate-700 shadow-sm transition hover:scale-105 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
               title="Cambiar tema"
+              type="button"
             >
               {darkMode ? <Sun size={18} /> : <Moon size={18} />}
             </button>
 
-            <button className="rounded-2xl border border-slate-200 bg-white p-3 text-slate-700 shadow-sm transition hover:scale-105 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+            <button
+              className="relative rounded-2xl border border-slate-200 bg-white p-3 text-slate-700 shadow-sm transition hover:scale-105 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              onClick={() => navigate("/alerts")}
+              title="Ver alertas"
+              type="button"
+            >
               <Bell size={18} />
+
+              {pendingAlerts > 0 && (
+                <span className="absolute -right-1 -top-1 min-w-[20px] rounded-full bg-red-500 px-1.5 py-0.5 text-center text-[10px] font-bold text-white shadow">
+                  {pendingAlerts > 99 ? "99+" : pendingAlerts}
+                </span>
+              )}
             </button>
 
             <div className="flex items-center gap-4 rounded-3xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-all duration-300 dark:border-slate-700 dark:bg-slate-900">
@@ -111,6 +171,7 @@ function Topbar({ onToggleSidebar, onOpenMobileSidebar, darkMode, onToggleDarkMo
               <button
                 onClick={handleLogout}
                 className="inline-flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:scale-105 hover:bg-red-100 dark:border-red-900 dark:bg-red-950 dark:text-red-300 dark:hover:bg-red-900"
+                type="button"
               >
                 <LogOut size={16} />
                 Cerrar sesión

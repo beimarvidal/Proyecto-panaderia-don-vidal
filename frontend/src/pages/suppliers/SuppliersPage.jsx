@@ -13,6 +13,8 @@ import {
   FileText,
   Plus,
   RotateCcw,
+  CreditCard,
+  Star,
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
@@ -50,6 +52,8 @@ const emptyForm = {
   ciudad: "",
   observaciones: "",
   plazoEntregaDias: "",
+  calificacion: 3,
+  condicionPago: "",
   activo: true,
 };
 
@@ -105,6 +109,64 @@ function CategoryBadge({ value }) {
   );
 }
 
+function PaymentBadge({ value }) {
+  const styles = {
+    Contado:
+      "bg-emerald-100 text-emerald-800 border border-emerald-200",
+    Crédito: "bg-sky-100 text-sky-800 border border-sky-200",
+    "15 días": "bg-amber-100 text-amber-800 border border-amber-200",
+    "30 días": "bg-violet-100 text-violet-800 border border-violet-200",
+  };
+
+  const className =
+    styles[value] || "bg-slate-100 text-slate-800 border border-slate-200";
+
+  return value ? (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${className}`}
+    >
+      <CreditCard size={12} />
+      {value}
+    </span>
+  ) : (
+    <span className="text-slate-400">-</span>
+  );
+}
+
+function StarRating({ value = 0, onChange, readonly = false }) {
+  return (
+    <div className="flex items-center gap-1">
+      {[1, 2, 3, 4, 5].map((starValue) => {
+        const active = starValue <= value;
+
+        if (readonly) {
+          return (
+            <Star
+              key={starValue}
+              size={16}
+              className={active ? "fill-yellow-400 text-yellow-400" : "text-slate-300"}
+            />
+          );
+        }
+
+        return (
+          <button
+            key={starValue}
+            type="button"
+            onClick={() => onChange(starValue)}
+            className="transition hover:scale-110"
+          >
+            <Star
+              size={18}
+              className={active ? "fill-yellow-400 text-yellow-400" : "text-slate-300"}
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function InputField({
   label,
   name,
@@ -117,7 +179,9 @@ function InputField({
 }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
       <input
         type={type}
         name={name}
@@ -126,7 +190,7 @@ function InputField({
         placeholder={placeholder}
         required={required}
         min={min}
-        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40"
+        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       />
     </div>
   );
@@ -135,12 +199,14 @@ function InputField({
 function SelectField({ label, name, value, onChange, options }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
       <select
         name={name}
         value={value}
         onChange={onChange}
-        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40"
+        className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       >
         {options.map((option) => {
           const optionValue =
@@ -220,7 +286,9 @@ function SuppliersPage() {
         (supplier.direccion || "").toLowerCase().includes(term) ||
         (supplier.ciudad || "").toLowerCase().includes(term) ||
         (supplier.categoria || "").toLowerCase().includes(term) ||
+        (supplier.condicionPago || "").toLowerCase().includes(term) ||
         (supplier.observaciones || "").toLowerCase().includes(term) ||
+        String(supplier.calificacion || "").includes(term) ||
         (supplier.activo ? "activo" : "inactivo").includes(term)
       );
     });
@@ -257,6 +325,8 @@ function SuppliersPage() {
       ciudad: supplier.ciudad || "",
       observaciones: supplier.observaciones || "",
       plazoEntregaDias: supplier.plazoEntregaDias ?? "",
+      calificacion: supplier.calificacion ?? 3,
+      condicionPago: supplier.condicionPago || "",
       activo: supplier.activo ?? true,
     });
     setErrors({});
@@ -275,10 +345,7 @@ function SuppliersPage() {
 
     setForm((prev) => ({
       ...prev,
-      [name]:
-        name === "activo"
-          ? value === "true"
-          : value,
+      [name]: name === "activo" ? value === "true" : value,
     }));
   };
 
@@ -293,11 +360,12 @@ function SuppliersPage() {
       newErrors.correo = "Correo no válido";
     }
 
-    if (
-      form.plazoEntregaDias !== "" &&
-      Number(form.plazoEntregaDias) < 0
-    ) {
+    if (form.plazoEntregaDias !== "" && Number(form.plazoEntregaDias) < 0) {
       newErrors.plazoEntregaDias = "El plazo no puede ser negativo";
+    }
+
+    if (form.calificacion < 1 || form.calificacion > 5) {
+      newErrors.calificacion = "La calificación debe estar entre 1 y 5";
     }
 
     setErrors(newErrors);
@@ -321,6 +389,8 @@ function SuppliersPage() {
       observaciones: form.observaciones.trim() || null,
       plazoEntregaDias:
         form.plazoEntregaDias === "" ? null : Number(form.plazoEntregaDias),
+      calificacion: Number(form.calificacion),
+      condicionPago: form.condicionPago || null,
       activo: form.activo,
     };
 
@@ -366,7 +436,10 @@ function SuppliersPage() {
     if (!supplierToDelete) return;
 
     try {
-      await deleteProveedor(supplierToDelete.id, "Baja desde frontend");
+      await deleteProveedor(supplierToDelete.id, {
+        motivoBaja: "Baja desde frontend",
+      });
+
       await loadSuppliersByMode(viewMode);
 
       showToast({
@@ -414,8 +487,12 @@ function SuppliersPage() {
       label: "Proveedor",
       render: (row) => (
         <div>
-          <p className="font-semibold text-slate-800">{row.nombre}</p>
-          <p className="text-xs text-slate-500">{row.contacto || "Sin contacto"}</p>
+          <p className="font-semibold text-slate-800 dark:text-slate-100">
+            {row.nombre}
+          </p>
+          <p className="text-xs text-slate-500">
+            {row.contacto || "Sin contacto"}
+          </p>
         </div>
       ),
     },
@@ -423,7 +500,7 @@ function SuppliersPage() {
       key: "nit",
       label: "NIT",
       render: (row) => (
-        <div className="flex items-center gap-2 text-slate-700">
+        <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
           <Building2 size={15} className="text-slate-400" />
           <span>{row.nit || "-"}</span>
         </div>
@@ -434,7 +511,7 @@ function SuppliersPage() {
       label: "Contacto",
       render: (row) => (
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-slate-700">
+          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
             <Phone size={15} className="text-slate-400" />
             <span>{row.telefono || "-"}</span>
           </div>
@@ -450,7 +527,7 @@ function SuppliersPage() {
       label: "Dirección",
       render: (row) => (
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-slate-700">
+          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
             <MapPin size={15} className="text-slate-400" />
             <span className="max-w-[220px] truncate">{row.direccion || "-"}</span>
           </div>
@@ -464,10 +541,20 @@ function SuppliersPage() {
       render: (row) => <CategoryBadge value={row.categoria} />,
     },
     {
+      key: "calificacion",
+      label: "Calificación",
+      render: (row) => <StarRating value={row.calificacion || 0} readonly />,
+    },
+    {
+      key: "condicionPago",
+      label: "Pago",
+      render: (row) => <PaymentBadge value={row.condicionPago} />,
+    },
+    {
       key: "plazoEntregaDias",
       label: "Plazo",
       render: (row) => (
-        <span className="text-slate-700">
+        <span className="text-slate-700 dark:text-slate-200">
           {row.plazoEntregaDias != null ? `${row.plazoEntregaDias} día(s)` : "-"}
         </span>
       ),
@@ -577,7 +664,7 @@ function SuppliersPage() {
           <SearchInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por proveedor, contacto, NIT, correo..."
+            placeholder="Buscar por proveedor, contacto, NIT, correo, pago..."
           />
         }
       >
@@ -594,7 +681,7 @@ function SuppliersPage() {
         isOpen={isFormOpen}
         onClose={closeFormModal}
         title={editingSupplier ? "Editar proveedor" : "Nuevo proveedor"}
-        size="md"
+        size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid gap-4 md:grid-cols-2">
@@ -714,8 +801,38 @@ function SuppliersPage() {
               <FormError error={errors.plazoEntregaDias} />
             </div>
 
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                Calificación
+              </label>
+              <StarRating
+                value={Number(form.calificacion)}
+                onChange={(value) =>
+                  setForm((prev) => ({ ...prev, calificacion: value }))
+                }
+              />
+              <FormError error={errors.calificacion} />
+            </div>
+
+            <div>
+              <SelectField
+                label="Condición de pago"
+                name="condicionPago"
+                value={form.condicionPago}
+                onChange={handleChange}
+                options={[
+                  { value: "", label: "Seleccionar..." },
+                  { value: "Contado", label: "Contado" },
+                  { value: "Crédito", label: "Crédito" },
+                  { value: "15 días", label: "15 días" },
+                  { value: "30 días", label: "30 días" },
+                ]}
+              />
+              <FormError error={errors.condicionPago} />
+            </div>
+
             <div className="md:col-span-2 space-y-2">
-              <label className="text-sm font-semibold text-slate-700">
+              <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                 Observaciones
               </label>
               <textarea
@@ -724,7 +841,7 @@ function SuppliersPage() {
                 onChange={handleChange}
                 rows={4}
                 placeholder="Observaciones del proveedor"
-                className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40"
+                className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#D4A017] focus:ring-4 focus:ring-[#F4E6B2]/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <FormError error={errors.observaciones} />
             </div>
@@ -744,15 +861,14 @@ function SuppliersPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#F8F5F0] p-4 text-sm text-slate-600">
-            <div className="flex items-center gap-2 font-semibold text-[#1E3A5F]">
+          <div className="rounded-2xl bg-[#F8F5F0] p-4 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+            <div className="flex items-center gap-2 font-semibold text-[#1E3A5F] dark:text-slate-100">
               <Truck size={18} />
               Información del proveedor
             </div>
             <p className="mt-2 leading-6">
               Aquí puedes registrar proveedores del sistema, clasificar sus
-              insumos y controlar si están activos o inactivos dentro de la
-              plataforma.
+              insumos, evaluar su desempeño y controlar sus condiciones de pago.
             </p>
           </div>
 

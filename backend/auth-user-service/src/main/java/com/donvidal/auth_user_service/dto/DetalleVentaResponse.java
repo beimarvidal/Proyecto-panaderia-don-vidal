@@ -16,4 +16,5 @@ public class DetalleVentaResponse {
     private BigDecimal cantidad;
     private BigDecimal precioUnitario;
     private BigDecimal subtotal;
+    private BigDecimal descuento;
 }

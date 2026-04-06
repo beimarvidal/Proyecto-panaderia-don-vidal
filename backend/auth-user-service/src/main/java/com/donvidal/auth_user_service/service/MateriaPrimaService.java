@@ -4,8 +4,12 @@ import com.donvidal.auth_user_service.dto.CreateMateriaPrimaRequest;
 import com.donvidal.auth_user_service.dto.DeleteMateriaPrimaRequest;
 import com.donvidal.auth_user_service.dto.MateriaPrimaResponse;
 import com.donvidal.auth_user_service.dto.UpdateMateriaPrimaRequest;
+import com.donvidal.auth_user_service.entity.InventarioMateriaPrima;
 import com.donvidal.auth_user_service.entity.MateriaPrima;
+import com.donvidal.auth_user_service.entity.Proveedor;
+import com.donvidal.auth_user_service.repository.InventarioMateriaPrimaRepository;
 import com.donvidal.auth_user_service.repository.MateriaPrimaRepository;
+import com.donvidal.auth_user_service.repository.ProveedorRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +22,8 @@ import java.util.List;
 public class MateriaPrimaService {
 
     private final MateriaPrimaRepository materiaPrimaRepository;
+    private final ProveedorRepository proveedorRepository;
+    private final InventarioMateriaPrimaRepository inventarioMateriaPrimaRepository;
 
     public List<MateriaPrimaResponse> getActiveMateriasPrimas() {
         return materiaPrimaRepository.findByActivoTrue()
@@ -60,6 +66,9 @@ public class MateriaPrimaService {
             throw new RuntimeException("El nombre ya existe");
         }
 
+        Proveedor proveedor = proveedorRepository.findById(request.getProveedorId())
+                .orElseThrow(() -> new RuntimeException("Proveedor no encontrado"));
+
         MateriaPrima materiaPrima = MateriaPrima.builder()
                 .codigo(codigo)
                 .nombre(nombre)
@@ -67,12 +76,21 @@ public class MateriaPrimaService {
                 .unidadMedida(request.getUnidadMedida().trim())
                 .precioUnitario(request.getPrecioUnitario())
                 .stockMinimo(request.getStockMinimo())
+                .proveedor(proveedor)
                 .activo(true)
                 .deletedAt(null)
                 .motivoBaja(null)
                 .build();
 
-        return mapToResponse(materiaPrimaRepository.save(materiaPrima));
+        MateriaPrima saved = materiaPrimaRepository.save(materiaPrima);
+
+        InventarioMateriaPrima inventario = InventarioMateriaPrima.builder()
+                .materiaPrima(saved)
+                .cantidadDisponible(BigDecimal.ZERO)
+                .build();
+        inventarioMateriaPrimaRepository.save(inventario);
+
+        return mapToResponse(saved);
     }
 
     public MateriaPrimaResponse updateMateriaPrima(Long id, UpdateMateriaPrimaRequest request) {
@@ -98,6 +116,12 @@ public class MateriaPrimaService {
         materiaPrima.setUnidadMedida(request.getUnidadMedida().trim());
         materiaPrima.setPrecioUnitario(request.getPrecioUnitario());
         materiaPrima.setStockMinimo(request.getStockMinimo());
+
+        if (request.getProveedorId() != null) {
+            Proveedor proveedor = proveedorRepository.findById(request.getProveedorId())
+                    .orElseThrow(() -> new RuntimeException("Proveedor no encontrado"));
+            materiaPrima.setProveedor(proveedor);
+        }
 
         if (request.getActivo() != null) {
             materiaPrima.setActivo(request.getActivo());
@@ -131,8 +155,7 @@ public class MateriaPrimaService {
         materiaPrima.setMotivoBaja(
                 request != null && request.getMotivoBaja() != null && !request.getMotivoBaja().trim().isEmpty()
                         ? request.getMotivoBaja().trim()
-                        : "Baja lógica manual"
-        );
+                        : "Baja lógica manual");
 
         return mapToResponse(materiaPrimaRepository.save(materiaPrima));
     }
@@ -174,18 +197,32 @@ public class MateriaPrimaService {
     }
 
     private void validateCreate(CreateMateriaPrimaRequest request) {
-        validateCommon(request.getCodigo(), request.getNombre(), request.getUnidadMedida(),
-                request.getPrecioUnitario(), request.getStockMinimo());
+        validateCommon(
+                request.getCodigo(),
+                request.getNombre(),
+                request.getUnidadMedida(),
+                request.getPrecioUnitario(),
+                request.getStockMinimo(),
+                request.getProveedorId());
     }
 
     private void validateUpdate(UpdateMateriaPrimaRequest request) {
-        validateCommon(request.getCodigo(), request.getNombre(), request.getUnidadMedida(),
-                request.getPrecioUnitario(), request.getStockMinimo());
+        validateCommon(
+                request.getCodigo(),
+                request.getNombre(),
+                request.getUnidadMedida(),
+                request.getPrecioUnitario(),
+                request.getStockMinimo(),
+                request.getProveedorId());
     }
 
-    private void validateCommon(String codigo, String nombre, String unidadMedida,
-                                BigDecimal precioUnitario, BigDecimal stockMinimo) {
-
+    private void validateCommon(
+            String codigo,
+            String nombre,
+            String unidadMedida,
+            BigDecimal precioUnitario,
+            BigDecimal stockMinimo,
+            Long proveedorId) {
         if (codigo == null || codigo.trim().isEmpty()) {
             throw new RuntimeException("El código es obligatorio");
         }
@@ -205,6 +242,10 @@ public class MateriaPrimaService {
         if (stockMinimo == null || stockMinimo.compareTo(BigDecimal.ZERO) < 0) {
             throw new RuntimeException("El stock mínimo no puede ser negativo");
         }
+
+        if (proveedorId == null) {
+            throw new RuntimeException("El proveedor es obligatorio");
+        }
     }
 
     private String normalizeNullable(String value) {
@@ -223,6 +264,14 @@ public class MateriaPrimaService {
                 .unidadMedida(materiaPrima.getUnidadMedida())
                 .precioUnitario(materiaPrima.getPrecioUnitario())
                 .stockMinimo(materiaPrima.getStockMinimo())
+                .proveedorId(
+                        materiaPrima.getProveedor() != null
+                                ? materiaPrima.getProveedor().getId()
+                                : null)
+                .proveedorNombre(
+                        materiaPrima.getProveedor() != null
+                                ? materiaPrima.getProveedor().getNombre()
+                                : null)
                 .activo(materiaPrima.getActivo())
                 .deletedAt(materiaPrima.getDeletedAt())
                 .motivoBaja(materiaPrima.getMotivoBaja())

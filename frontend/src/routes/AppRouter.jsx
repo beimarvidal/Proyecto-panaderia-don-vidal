@@ -16,7 +16,8 @@ import SalesPage from "../pages/sales/SalesPage";
 import AlertsPage from "../pages/alerts/AlertsPage";
 import ReportsPage from "../pages/reports/ReportsPage";
 import PredictionsPage from "../pages/predictions/PredictionsPage";
-
+import InventoryRawMaterialsPage from "../pages/inventory/InventoryRawMaterialsPage";
+import InventoryMovementsPage from "../pages/inventory/InventoryMovementsPage";
 function AppRouter() {
   return (
     <BrowserRouter>
@@ -117,6 +118,31 @@ function AppRouter() {
           element={
             <ProtectedRoute>
               <ReportsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory"
+          element={
+            <ProtectedRoute>
+              <InventoryRawMaterialsPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/inventory-movements"
+          element={
+            <ProtectedRoute>
+              <InventoryMovementsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/alerts"
+          element={
+            <ProtectedRoute>
+              <AlertsPage />
             </ProtectedRoute>
           }
         />

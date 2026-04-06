@@ -28,5 +28,7 @@ public class UpdateMateriaPrimaRequest {
     @DecimalMin(value = "0.0", inclusive = true, message = "El stock mínimo no puede ser negativo")
     private BigDecimal stockMinimo;
 
+    private Long proveedorId;
+
     private Boolean activo;
 }

@@ -117,11 +117,11 @@ export const updateProveedor = async (id, payload) => {
   return data;
 };
 
-export const deleteProveedor = async (id, motivoBaja = "") => {
+export const deleteProveedor = async (id, payload = {}) => {
   const response = await fetch(`${API_URL}/${id}`, {
     method: "DELETE",
     headers: getAuthHeaders(),
-    body: JSON.stringify({ motivoBaja }),
+    body: JSON.stringify(payload),
   });
 
   const data = await parseResponse(response);

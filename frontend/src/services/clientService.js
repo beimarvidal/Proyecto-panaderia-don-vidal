@@ -7,6 +7,11 @@ export const getClientes = async () => {
   return response.data;
 };
 
+export const getClientesActivos = async () => {
+  const response = await api.get(BASE_URL);
+  return response.data;
+};
+
 export const getAllClientes = async () => {
   const response = await api.get(`${BASE_URL}/all`);
   return response.data;

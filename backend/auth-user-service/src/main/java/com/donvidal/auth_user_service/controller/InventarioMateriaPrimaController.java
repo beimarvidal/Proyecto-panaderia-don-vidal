@@ -22,6 +22,11 @@ public class InventarioMateriaPrimaController {
         return inventarioService.getAll();
     }
 
+    @GetMapping("/stock-bajo")
+    public List<InventarioMateriaPrimaResponse> getStockBajo() {
+        return inventarioService.getStockBajo();
+    }
+
     @GetMapping("/{materiaPrimaId}")
     public InventarioMateriaPrimaResponse getByMateriaPrima(@PathVariable Long materiaPrimaId) {
         return inventarioService.getByMateriaPrima(materiaPrimaId);
